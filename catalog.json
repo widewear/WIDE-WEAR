@@ -1,0 +1,35 @@
+{
+  "_ayuda": "Catálogo y precios. Lo leen la tienda y el servidor, así nunca se contradicen. Para cambiar un precio de lista editá 'list' (o 'price' dentro de un modelo). El precio con descuento se calcula solo. Las cantidades de stock NO van acá: se cargan en el panel /admin.html.",
+  "promoActive": true,
+  "pricing": {
+    "list": 39900,
+    "promoPercent": 15,
+    "promoMethods": ["efectivo", "transferencia"],
+    "maxPerLine": 10
+  },
+  "products": [
+    {
+      "slug": "musa", "n": "01", "name": "MUSA", "description": "", "photos": [],
+      "colors": [ { "name": "Negro", "hex": "#141414", "sizes": ["M", "L"] } ]
+    },
+    {
+      "slug": "saint", "n": "02", "name": "SAINT", "description": "", "photos": [],
+      "colors": [
+        { "name": "Crudo",  "hex": "#E4D8BE", "sizes": ["M", "L"] },
+        { "name": "Blanco", "hex": "#FBF8F1", "sizes": ["XL"] }
+      ]
+    },
+    {
+      "slug": "killer", "n": "03", "name": "KILLER", "description": "", "photos": [],
+      "colors": [ { "name": "Negro", "hex": "#141414", "sizes": ["L", "XL"] } ]
+    },
+    {
+      "slug": "eden", "n": "04", "name": "EDÉN", "description": "", "photos": [],
+      "colors": [ { "name": "Negro", "hex": "#141414", "sizes": ["M", "L", "XL"] } ]
+    },
+    {
+      "slug": "wesk", "n": "05", "name": "WESK", "description": "", "photos": [], "price": 37900,
+      "colors": [ { "name": "Crudo", "hex": "#E4D8BE", "sizes": ["XL"] } ]
+    }
+  ]
+}

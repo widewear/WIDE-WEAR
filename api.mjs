@@ -40,7 +40,7 @@ function variantsOf(catalog) {
 const listPrice = (p, pricing) => (typeof p.price === "number" ? p.price : pricing.list);
 const unitPrice = (p, catalog, payment) =>
   catalog.promoActive && catalog.pricing.promoMethods.includes(payment)
-    ? Math.round(listPrice(p, catalog.pricing) * (1 - catalog.pricing.promoPercent / 100))
+    ? Math.round((listPrice(p, catalog.pricing) * (1 - catalog.pricing.promoPercent / 100)) / 100) * 100
     : listPrice(p, catalog.pricing);
 
 /* ---------- stock (un único documento, con control de concurrencia) ---------- */

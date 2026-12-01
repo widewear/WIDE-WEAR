@@ -81,7 +81,7 @@ p{margin:0}
 .link:hover{color:var(--accent-text)}
 
 /* barra promocional */
-.promo{position:relative;z-index:2;background:var(--inv-bg);color:var(--inv-fg);text-align:center;padding:9px 0}
+.promo{position:relative;z-index:41;background:#A33A3A;color:#fff;text-align:center;padding:10px 0}
 .promo-in{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:.6rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
 .promo-in b{font-weight:700}
 .promo .star{width:9px;height:9px}
@@ -149,7 +149,7 @@ main{position:relative;z-index:2;display:block;min-height:60vh;outline:none}
 .strip-grid div{padding:12px 0;font-size:.62rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
 .strip-grid div+div{border-top:1px solid var(--line-soft)}
 .strip-grid .benefit-primary{flex-wrap:wrap}
-.strip-grid .launch-note{font-weight:800;color:var(--accent-text)}
+.strip-grid .launch-note{font-weight:800;color:#A33A3A}
 .strip-grid .payment-line{font-weight:700;color:var(--fg)}
 @media (max-width:620px){.strip-grid .benefit-primary{font-size:.54rem;letter-spacing:.08em;gap:7px;flex-wrap:nowrap}.strip-grid .payment-line{font-size:.58rem;letter-spacing:.1em}}
 @media (min-width:760px){.strip-grid div{justify-content:center;padding:15px 0}}
@@ -179,12 +179,12 @@ section.block{padding-block:clamp(36px,6vw,72px)}
 .sw{width:14px;height:14px;border-radius:50%;border:1px solid var(--line);flex:none;display:inline-block}
 .price{display:flex;flex-direction:column;gap:2px}
 .price .row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.price .now{font-size:1.1rem;font-weight:700;letter-spacing:-.01em;color:var(--accent-text);line-height:1.1}
-.price .was{color:var(--muted);font-size:.78rem;font-weight:400}
-.price .pct{background:var(--accent);color:#fff;font-size:.62rem;font-weight:700;letter-spacing:.1em;padding:3px 7px}
-.price .off{font-size:.62rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase}
-.price .special{align-self:flex-start;margin-top:4px;background:var(--inv-bg);color:var(--inv-fg);font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:4px 8px}
-.price.lg .now{font-size:1.6rem}
+.price .now{font-size:1.1rem;font-weight:700;letter-spacing:-.01em;color:var(--fg);line-height:1.1}
+.price .was{display:none}
+.price .pct{background:transparent;color:var(--fg);font-size:.62rem;font-weight:600;letter-spacing:.04em;padding:0}
+.price .off{font-size:.58rem;font-weight:600;letter-spacing:.035em;text-transform:none;color:#A33A3A}
+.price .special{align-self:flex-start;margin-top:4px;background:transparent;color:#A33A3A;font-size:.6rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:0}
+.price.lg .now{font-size:1.6rem}\n.price .cash-price{color:#A33A3A;font-size:.88rem;font-weight:700;line-height:1.15;margin-top:3px}\n.price.lg .cash-price{font-size:1.12rem}
 .price.lg .was{font-size:.95rem}
 .qs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .sz{min-width:38px;height:38px;padding:0 8px;background:transparent;border:1.5px solid var(--line);border-radius:0;font-size:.74rem;font-weight:600}
@@ -199,7 +199,7 @@ section.block{padding-block:clamp(36px,6vw,72px)}
 /* bloque de identidad */
 .ident{background:var(--bg);color:var(--fg);padding-block:clamp(40px,7vw,84px);border-top:1px solid var(--line)}
 .ident-grid{display:grid;gap:30px;grid-template-columns:1fr;margin-top:26px}
-.words div{font-family:var(--display);font-size:clamp(2.4rem,9vw,4.6rem);line-height:.9;letter-spacing:.01em;border-bottom:1px solid currentColor;padding-block:4px 8px}
+.words div{font-family:var(--display);font-size:clamp(1.65rem,6vw,3.1rem);line-height:.9;letter-spacing:.01em;border-bottom:1px solid currentColor;padding-block:4px 8px}
 .words div:first-child{border-top:1px solid currentColor}
 .ident-art{position:relative;background:var(--panel);display:grid;place-items:center;padding:30px;min-height:260px}
 .ident-art img{width:min(250px,70%)}
@@ -291,7 +291,7 @@ footer.site{position:relative;z-index:2;background:var(--inv-bg);color:var(--inv
 .f-grid ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px;font-size:.86rem}
 .f-grid a{text-decoration:none}
 .f-grid a:hover{text-decoration:underline}
-.f-logo{width:150px;margin-bottom:14px;background:#EDE1CC;padding:8px 10px}
+.f-logo{width:150px;margin-bottom:14px;background:transparent;padding:0}
 .f-bottom{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:34px;padding-top:16px;border-top:1px solid rgba(128,128,128,.5);font-size:.62rem;font-weight:600;letter-spacing:.18em;text-transform:uppercase;opacity:.8}
 
 /* carrito lateral */
@@ -464,8 +464,8 @@ const CONFIG = {
   pricing: { list: 0, promoPercent: 0, promoMethods: [], maxPerLine: 10 },
   promo: {
     active: true,
-    banner: ["WIDE WEAR — PRECIO ESPECIAL DE LANZAMIENTO", "15% OFF EN EFECTIVO Y TRANSFERENCIA"],
-    chip: "15% OFF en efectivo y transferencia",
+    banner: ["HASTA 15% OFF + ENVÍO GRATIS"],
+    chip: "15% OFF",
     special: "Precio especial de lanzamiento"
   },
 
@@ -587,7 +587,7 @@ async function loadStock(){
 const method = id => CONFIG.paymentMethods.find(m => m.id === id) || CONFIG.paymentMethods[0];
 const listPrice = p => (p && typeof p.price === "number") ? p.price : P.list;
 const hasPromo = id => CONFIG.promo.active && P.promoMethods.includes(id);
-const promoPrice = p => Math.round(listPrice(p) * (1 - P.promoPercent / 100));
+const promoPrice = p => Math.round((listPrice(p) * (1 - P.promoPercent / 100)) / 100) * 100;
 const unitPrice = (p, id) => hasPromo(id) ? promoPrice(p) : listPrice(p);
 const product = slug => CONFIG.products.find(p => p.slug === slug);
 const variant = (p, color, size) => { const c = p.colors.find(c => c.name === color); return c && c.sizes.find(s => s.size === size) || null; };
@@ -637,7 +637,11 @@ function photo(p, i=0, label){
 
 /* ---- bloques de precio ---- */
 function priceHTML(p, lg){
-  return `<div class="price${lg?" lg":""}"><div class="row"><strong class="now" aria-label="Precio promocional">${fmt(promoPrice(p))}</strong><s class="was" aria-label="Precio de lista">${fmt(listPrice(p))}</s>${lg?`<span class="pct">${P.promoPercent}% OFF</span>`:""}</div><span class="off">${esc(CONFIG.promo.chip)}</span><span class="special">${esc(CONFIG.promo.special)}</span></div>`;
+  return `<div class="price${lg?" lg":""}">
+    <div class="row"><strong class="now" aria-label="Precio de lista">${fmt(listPrice(p))}</strong><span class="pct">+ ${P.promoPercent}% OFF</span></div>
+    <div class="cash-price">${fmt(promoPrice(p))}</div>
+    <span class="off">Abonando con efectivo o transferencia</span>
+  </div>`;
 }
 function colorLine(p){ return p.colors.map(c => `<span style="display:inline-flex;align-items:center;gap:6px"><span class="sw" style="background:${esc(c.hex)}"></span>${esc(c.name)}</span>`).join(""); }
 
@@ -999,7 +1003,7 @@ function renderRoute(keepScroll){
 function buildShell(){
   const pr = CONFIG.promo;
   $("#promo").hidden = !pr.active;
-  $("#promo").innerHTML = `<div class="wrap"><div class="promo-in">${star}<b>${esc(pr.banner[0])}</b>${star}<span>${esc(pr.banner[1])}</span></div></div>`;
+  $("#promo").innerHTML = `<div class="wrap"><div class="promo-in"><b>${esc(pr.banner[0])}</b></div></div>`;
   $("#nav").innerHTML = CONFIG.nav.map(([h,l]) => `<a href="#${h}">${esc(l)}</a>`).join("");
   $("#ovLinks").innerHTML = CONFIG.nav.map(([h,l],i) => `<a href="#${h}" data-close>${esc(l)}<small>0${i+1}</small></a>`).join("");
   $("#menuPromo").textContent = pr.chip + " — " + pr.special;

@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WIDE WEAR | Stock</title>
+<style>
+:root {
+  --bg:#F3EFE6;
+  --card:#FFFCF6;
+  --ink:#292720;
+  --muted:#827D72;
+  --red:#A33A3A;
+  --line:#DED8CB;
+  --green:#477653;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:Arial,sans-serif;
+}
+button,input,select{font:inherit}
+button{
+  border:0;border-radius:7px;padding:12px 17px;
+  background:var(--red);color:white;cursor:pointer;
+}
+button.secondary{background:#E7E0D3;color:var(--ink)}
+button:disabled{opacity:.5;cursor:wait}
+input,select{
+  width:100%;padding:12px;border:1px solid var(--line);
+  border-radius:7px;background:white;color:var(--ink);
+}
+label{display:block;font-size:13px;margin-bottom:6px;color:var(--muted)}
+header{
+  padding:22px 5%;background:#292720;color:#F3EFE6;
+  display:flex;justify-content:space-between;align-items:center;
+}
+header strong{letter-spacing:4px}
+header small{color:#C9C1B2}
+main{max-width:1150px;margin:auto;padding:28px 18px}
+h1{font-size:25px;letter-spacing:2px}
+h2{font-size:16px;letter-spacing:1px}
+.muted{color:var(--muted);font-size:13px}
+.hidden{display:none!important}
+.panel{
+  background:var(--card);border:1px solid var(--line);
+  border-radius:12px;padding:20px;margin-bottom:18px;
+}
+.login{max-width:390px;margin:80px auto}
+.grid{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:12px;margin:20px 0;
+}
+.stat{
+  background:var(--card);padding:18px;border:1px solid var(--line);
+  border-radius:10px;
+}
+.stat b{display:block;font-size:29px;margin-top:9px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
+.tabs button.active{background:#292720}
+.formgrid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:12px 9px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500}
+.status{font-size:11px;border-radius:20px;padding:5px 8px;background:#E7E0D3}
+.status.ok{color:var(--green)}
+.status.low{color:#95631D;background:#F5E9CE}
+.status.out{color:var(--red);background:#F4DDDA}
+.message{margin-top:13px;font-size:13px;white-space:pre-wrap}
+.error{color:var(--red)}
+.success{color:var(--green)}
+.color-dot{
+  display:inline-block;width:12px;height:12px;
+  border-radius:50%;border:1px solid #aaa;margin-right:6px;
+}
+@media(max-width:600px){
+  .grid{grid-template-columns:1fr}
+  .formgrid{grid-template-columns:1fr}
+  header{padding:18px}
+  main{padding:18px 12px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <strong>WIDE WEAR</strong><br>
+    <small>INVENTORY MANAGEMENT</small>
+  </div>
+  <button id="logout" class="secondary hidden">Cerrar sesión</button>
+</header>
+
+<main>
+  <section id="login" class="panel login">
+    <h1>ADMINISTRADOR</h1>
+    <p class="muted">Ingresá para administrar el inventario.</p>
+    <form id="loginForm">
+      <p>
+        <label>Usuario</label>
+        <input id="username" autocomplete="username" required>
+      </p>
+      <p>
+        <label>Contraseña</label>
+        <input id="password" type="password"
+          autocomplete="current-password" required>
+      </p>
+      <button id="loginButton" style="width:100%">INGRESAR</button>
+      <div id="loginMessage" class="message"></div>
+    </form>
+  </section>
+
+  <section id="app" class="hidden">
+    <h1>CONTROL DE STOCK</h1>
+    <p class="muted">Administración de inventario · WIDE WEAR</p>
+
+    <div class="grid">
+      <div class="stat">
+        <span class="muted">Unidades disponibles</span>
+        <b id="total">0</b>
+      </div>
+      <div class="stat">
+        <span class="muted">Stock bajo</span>
+        <b id="low">0</b>
+      </div>
+      <div class="stat">
+        <span class="muted">Agotados</span>
+        <b id="out">0</b>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="active" data-tab="inventory">Inventario</button>
+      <button class="secondary" data-tab="purchase">Ingresar compra</button>
+      <button class="secondary" data-tab="adjust">Ajustar stock</button>
+      <button class="secondary" data-tab="movements">Movimientos</button>
+    </div>
+
+    <section id="inventory" class="panel">
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:center">
+        <h2>INVENTARIO ACTUAL</h2>
+        <button class="secondary" id="refresh">Actualizar</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Producto</th><th>Color</th><th>Talle</th>
+              <th>Stock</th><th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryRows"></tbody>
+        </table>
+      </div>
+      <div id="inventoryMessage" class="message"></div>
+    </section>
+
+    <section id="purchase" class="panel hidden">
+      <h2>INGRESAR MERCADERÍA</h2>
+      <p class="muted">Registrá una compra y el stock aumentará automáticamente.</p>
+      <form id="purchaseForm">
+        <div class="formgrid">
+          <div>
+            <label>Producto / Color / Talle</label>
+            <select id="purchaseVariant" required></select>
+          </div>
+          <div>
+            <label>Cantidad comprada</label>
+            <input id="purchaseQty" type="number" min="1" step="1" required>
+          </div>
+          <div>
+            <label>Costo por unidad ($)</label>
+            <input id="unitCost" type="number" min="0" step="1" required>
+          </div>
+          <div>
+            <label>Proveedor</label>
+            <input id="supplier" maxlength="150" placeholder="Nombre del proveedor">
+          </div>
+          <div>
+            <label>Fecha de compra</label>
+            <input id="purchaseDate" type="date" required>
+          </div>
+          <div>
+            <label>Observaciones</label>
+            <input id="purchaseNotes" maxlength="1000" placeholder="Opcional">
+          </div>
+        </div>
+        <div class="actions">
+          <button id="purchaseButton">REGISTRAR COMPRA</button>
+        </div>
+        <div id="purchaseMessage" class="message"></div>
+      </form>
+    </section>
+
+    <section id="adjust" class="panel hidden">
+      <h2>AJUSTE MANUAL DE STOCK</h2>
+      <p class="muted">Para corregir cantidades, pérdidas o diferencias de inventario.</p>
+      <form id="adjustForm">
+        <div class="formgrid">
+          <div>
+            <label>Producto / Color / Talle</label>
+            <select id="adjustVariant" required></select>
+          </div>
+          <div>
+            <label>Operación</label>
+            <select id="action">
+              <option value="add">Sumar unidades</option>
+              <option value="remove">Descontar unidades</option>
+            </select>
+          </div>
+          <div>
+            <label>Cantidad</label>
+            <input id="adjustQty" type="number" min="1" step="1" required>
+          </div>
+          <div>
+            <label>Motivo</label>
+            <input id="reason" maxlength="500" required
+              placeholder="Ej. Corrección de inventario">
+          </div>
+        </div>
+        <div class="actions">
+          <button id="adjustButton">GUARDAR AJUSTE</button>
+        </div>
+        <div id="adjustMessage" class="message"></div>
+      </form>
+    </section>
+
+    <section id="movements" class="panel hidden">
+      <h2>HISTORIAL DE MOVIMIENTOS</h2>
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th><th>Producto</th><th>Variante</th>
+              <th>Movimiento</th><th>Cambio</th><th>Stock final</th>
+            </tr>
+          </thead>
+          <tbody id="movementRows"></tbody>
+        </table>
+      </div>
+      <div id="movementMessage" class="message"></div>
+    </section>
+  </section>
+</main>
+
+<script>
+const API = "https://widewear-api.tomimexatron.workers.dev";
+let token = sessionStorage.getItem("ww_token") || "";
+let variants = [];
+
+const $ = id => document.getElementById(id);
+
+function message(id, text, error=false) {
+  $(id).textContent = text;
+  $(id).className = "message " + (error ? "error" : "success");
+}
+
+async function api(path, options={}) {
+  const response = await fetch(API + path, {
+    ...options,
+    headers: {
+      "Content-Type":"application/json",
+      ...(token ? {Authorization:"Bearer " + token} : {}),
+      ...(options.headers || {})
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (response.status === 401) {
+    logout();
+    throw new Error("La sesión venció. Volvé a ingresar.");
+  }
+  if (!response.ok) throw new Error(data.error || "Error de conexión");
+  return data;
+}
+
+function showApp() {
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("logout").classList.remove("hidden");
+}
+
+function logout() {
+  token = "";
+  sessionStorage.removeItem("ww_token");
+  $("app").classList.add("hidden");
+  $("logout").classList.add("hidden");
+  $("login").classList.remove("hidden");
+}
+
+$("logout").onclick = logout;
+
+$("loginForm").onsubmit = async e => {
+  e.preventDefault();
+  $("loginButton").disabled = true;
+  message("loginMessage","Verificando acceso...");
+
+  try {
+    const data = await fetch(API + "/api/login", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        username:$("username").value,
+        password:$("password").value
+      })
+    }).then(async r => {
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || "Error de acceso");
+      return d;
+    });
+
+    token = data.token;
+    sessionStorage.setItem("ww_token",token);
+    $("password").value = "";
+    showApp();
+    await loadInventory();
+  } catch(err) {
+    message("loginMessage",err.message,true);
+  } finally {
+    $("loginButton").disabled = false;
+  }
+};
+
+function optionLabel(v) {
+  return `${v.product} · ${v.color} · ${v.size}`;
+}
+
+function fillSelectors() {
+  ["purchaseVariant","adjustVariant"].forEach(id => {
+    const select = $(id);
+    select.replaceChildren();
+    variants.forEach(v => {
+      const option = document.createElement("option");
+      option.value = v.variant_id;
+      option.textContent = optionLabel(v);
+      select.appendChild(option);
+    });
+  });
+}
+
+function cell(row, value) {
+  const td = document.createElement("td");
+  td.textContent = value ?? "";
+  row.appendChild(td);
+  return td;
+}
+
+async function loadInventory() {
+  try {
+    const data = await api("/api/inventory");
+    variants = data.inventory || [];
+    fillSelectors();
+
+    $("inventoryRows").replaceChildren();
+
+    let total=0, low=0, out=0;
+
+    variants.forEach(v => {
+      total += Number(v.stock);
+      if (v.stock_status === "agotado") out++;
+      if (v.stock_status === "stock_bajo") low++;
+
+      const tr = document.createElement("tr");
+      cell(tr,v.product);
+
+      const colorCell = document.createElement("td");
+      const dot = document.createElement("span");
+      dot.className = "color-dot";
+      dot.style.backgroundColor = /^#[0-9a-f]{6}$/i.test(v.color_hex || "")
+        ? v.color_hex : "#ccc";
+      colorCell.appendChild(dot);
+      colorCell.appendChild(document.createTextNode(v.color));
+      tr.appendChild(colorCell);
+
+      cell(tr,v.size);
+      cell(tr,v.stock);
+
+      const statusCell = document.createElement("td");
+      const badge = document.createElement("span");
+      badge.className = "status " +
+        (v.stock_status === "agotado" ? "out" :
+         v.stock_status === "stock_bajo" ? "low" : "ok");
+      badge.textContent =
+        v.stock_status === "agotado" ? "AGOTADO" :
+        v.stock_status === "stock_bajo" ? "STOCK BAJO" : "DISPONIBLE";
+      statusCell.appendChild(badge);
+      tr.appendChild(statusCell);
+
+      $("inventoryRows").appendChild(tr);
+    });
+
+    $("total").textContent = total;
+    $("low").textContent = low;
+    $("out").textContent = out;
+    message("inventoryMessage","Inventario actualizado correctamente.");
+  } catch(err) {
+    message("inventoryMessage",err.message,true);
+  }
+}
+
+$("refresh").onclick = loadInventory;
+
+$("purchaseDate").value = new Date().toLocaleDateString("en-CA");
+
+$("purchaseForm").onsubmit = async e => {
+  e.preventDefault();
+  $("purchaseButton").disabled = true;
+
+  try {
+    const result = await api("/api/purchases", {
+      method:"POST",
+      body:JSON.stringify({
+        variant_id:$("purchaseVariant").value,
+        quantity:$("purchaseQty").value,
+        unit_cost:$("unitCost").value,
+        supplier:$("supplier").value,
+        purchase_date:$("purchaseDate").value,
+        notes:$("purchaseNotes").value
+      })
+    });
+
+    message("purchaseMessage",
+      "¡Compra registrada! El stock fue actualizado. ID: " + result.purchase_id);
+
+    $("purchaseForm").reset();
+    $("purchaseDate").value = new Date().toLocaleDateString("en-CA");
+    await loadInventory();
+  } catch(err) {
+    message("purchaseMessage",err.message,true);
+  } finally {
+    $("purchaseButton").disabled = false;
+  }
+};
+
+$("adjustForm").onsubmit = async e => {
+  e.preventDefault();
+  $("adjustButton").disabled = true;
+
+  try {
+    await api("/api/adjustments", {
+      method:"POST",
+      body:JSON.stringify({
+        variant_id:$("adjustVariant").value,
+        action:$("action").value,
+        quantity:$("adjustQty").value,
+        reason:$("reason").value
+      })
+    });
+
+    message("adjustMessage","Ajuste guardado correctamente.");
+    $("adjustForm").reset();
+    await loadInventory();
+  } catch(err) {
+    message("adjustMessage",err.message,true);
+  } finally {
+    $("adjustButton").disabled = false;
+  }
+};
+
+async function loadMovements() {
+  try {
+    const data = await api("/api/movements");
+    $("movementRows").replaceChildren();
+
+    (data.movements || []).forEach(m => {
+      const tr = document.createElement("tr");
+      cell(tr,new Date(m.created_at.replace(" ","T")+"Z").toLocaleString("es-AR"));
+      cell(tr,m.product);
+      cell(tr,m.color+" / "+m.size);
+      cell(tr,m.movement_type);
+      cell(tr,(m.quantity_change > 0 ? "+" : "")+m.quantity_change);
+      cell(tr,m.new_quantity);
+      $("movementRows").appendChild(tr);
+    });
+    message("movementMessage","Historial actualizado.");
+  } catch(err) {
+    message("movementMessage",err.message,true);
+  }
+}
+
+document.querySelectorAll("[data-tab]").forEach(button => {
+  button.onclick = async () => {
+    document.querySelectorAll("[data-tab]").forEach(b => {
+      b.classList.remove("active");
+      b.classList.add("secondary");
+    });
+    button.classList.add("active");
+    button.classList.remove("secondary");
+
+    document.querySelectorAll("#app > section.panel").forEach(s =>
+      s.classList.add("hidden")
+    );
+    $(button.dataset.tab).classList.remove("hidden");
+
+    if(button.dataset.tab === "movements") await loadMovements();
+  };
+});
+
+if(token) {
+  showApp();
+  loadInventory().catch(() => logout());
+}
+</script>
+</body>
+</html>

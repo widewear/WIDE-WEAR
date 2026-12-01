@@ -29,13 +29,6 @@
   --cooper:"Caprasimo","Cooper Black","Cooper Std",Georgia,serif;
   --sans:"Helvetica Neue","Inter",Helvetica,Arial,sans-serif;
 }
-:root[data-theme="dark"]{
-  --bg:#0C0C0C; --surface:#161616; --card:#161616; --bg2:#1E1E1E; --ph:#1C1C1B;
-  --fg:#EDE1CC; --muted:#A9A69D; --cement:#6F6D68;
-  --line:#EDE1CC; --line-soft:rgba(237,225,204,.25);
-  --inv-bg:#EDE1CC; --inv-fg:#0C0C0C; --panel:#FFFFFF; --head-bg:#161616; --head-fg:#EDE1CC; --head-hover:rgba(237,225,204,.16);
-  --accent-text:#E58B83; --grain-opacity:.08; --grain-blend:screen; color-scheme:dark;
-}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -201,7 +194,7 @@ section.block{padding-block:clamp(36px,6vw,72px)}
 .ident-grid{display:grid;gap:30px;grid-template-columns:1fr;margin-top:26px}
 .words div{font-family:var(--display);font-size:clamp(1.65rem,6vw,3.1rem);line-height:.9;letter-spacing:.01em;border-bottom:1px solid currentColor;padding-block:4px 8px}
 .words div:first-child{border-top:1px solid currentColor}
-.ident-art{position:relative;background:var(--bg);display:grid;place-items:center;padding:30px;min-height:260px}
+.ident-art{position:relative;background:var(--panel);display:grid;place-items:center;padding:30px;min-height:260px}
 .ident-art img{width:min(250px,70%)}
 .sticker{position:absolute;right:14px;bottom:14px;font-family:var(--sans);font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-size:.62rem;color:#0C0C0C;transform:rotate(-6deg)}
 .ident-txt{max-width:40ch;font-size:.92rem;margin-top:22px}
@@ -383,9 +376,6 @@ pre.order{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,M
     <a class="logo-link" href="#inicio" aria-label="WIDE WEAR, ir al inicio"><img src="assets/logo-principal.png" alt="WIDE WEAR" width="628" height="303"></a>
     <nav class="nav" id="nav" aria-label="Principal"></nav>
     <div class="icons">
-      <button class="ib" id="themeBtn" type="button" aria-label="Cambiar a modo oscuro">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/></svg>
-      </button>
       <button class="ib" id="searchBtn" type="button" aria-label="Buscar" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
       </button>
@@ -556,7 +546,7 @@ const star = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const STORE_KEY = "widewear.cart.v1";
 const SIZE_ORDER = ["XS","S","M","L","XL","XXL"];
 
-const state = { theme: "light", cart: [], pay: CONFIG.defaultPayment, delivery: CONFIG.deliveryMethods[0].id, sel: {}, shop: {color:"", size:"", stock:false}, lastOrder: null, lastFocus: null };
+const state = { cart: [], pay: CONFIG.defaultPayment, delivery: CONFIG.deliveryMethods[0].id, sel: {}, shop: {color:"", size:"", stock:false}, lastOrder: null, lastFocus: null };
 
 /* ---- catálogo (catalog.json) y stock (/api/stock) ---- */
 async function loadCatalog(){
@@ -1108,16 +1098,10 @@ document.addEventListener("submit", async e => {
 let ready = false;
 window.addEventListener("hashchange", () => { closeAll(); if (ready) renderRoute(); });
 
-/* modo claro / oscuro (botón del encabezado) */
-function setTheme(t){
-  state.theme = t; document.documentElement.setAttribute("data-theme", t);
-  $("#themeBtn").setAttribute("aria-label", t === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro");
-}
-$("#themeBtn").addEventListener("click", () => setTheme(state.theme === "dark" ? "light" : "dark"));
 
 /* ---------- inicio ---------- */
 (async function boot(){
-  buildShell(); setTheme("light");
+  buildShell();
   try { await loadCatalog(); }
   catch (e) { $("#main").innerHTML = `<div class="wrap" style="padding-block:80px"><h1 class="display page-title">Un momento</h1><p class="muted" style="margin:14px 0 24px">No pudimos cargar la tienda. Revisá tu conexión e intentá de nuevo.</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button></div>`; return; }
   await loadStock();

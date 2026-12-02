@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>WIDE WEAR — Administración</title>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
@@ -164,7 +165,8 @@ if (!window.supabase) {
   throw new Error("Supabase JS no está disponible.");
 }
 
-const supabase = window.supabase.createClient(
+/* Cliente Supabase: nombre único para evitar conflictos */
+const supabaseClient = window.supabase.createClient(
 SUPABASE_URL,
 SUPABASE_ANON_KEY
 );
@@ -182,7 +184,7 @@ toast._t = setTimeout(() => t.classList.remove("show"), 2400);
 }
 
 async function api(path, opts = {}) {
-const { data: result, error } = await supabase.auth.getSession();
+const { data: result, error } = await supabaseClient.auth.getSession();
 
 if (error) throw error;
 
@@ -447,7 +449,7 @@ const password = $("#pw").value;
 
 try {
 const { data: result, error } =
-await supabase.auth.signInWithPassword({
+await supabaseClient.auth.signInWithPassword({
 email,
 password
 });
@@ -474,7 +476,7 @@ btn.textContent = "Entrar";
 
 async function logout() {
 try {
-await supabase.auth.signOut();
+await supabaseClient.auth.signOut();
 } catch(err) {
 console.error("Error al cerrar sesión:", err);
 }

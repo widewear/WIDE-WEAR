@@ -600,17 +600,45 @@ async function loadCatalog(){
     colors: p.colors.map(col => ({ ...col, sizes: col.sizes.map(s => ({ size: s, available: true })) }))
   })));
 }
+
 async function loadStock(){
   try {
-    const r = await fetch("/api/stock", { cache: "no-store" });
-    if (!r.ok) return false;
+    const r = await fetch(
+      "https://iyqmjutnllnffcvxamgq.supabase.co/functions/v1/rapid-handler/stock",
+      {
+        method: "GET",
+        cache: "no-store",
+        headers: {
+          "apikey": "sb_publishable_5h0iK48_2eFfPn56NvdyEg_rSOBZ2xm"
+        }
+      }
+    );
+
+    if (!r.ok) {
+      console.error("Error cargando stock:", r.status, await r.text());
+      return false;
+    }
+
     const s = await r.json();
-    CONFIG.products.forEach(p => p.colors.forEach(c => c.sizes.forEach(z => {
-      const k = p.slug + "|" + c.name + "|" + z.size;
-      if (k in s.available) z.available = !!s.available[k];
-    })));
+
+    CONFIG.products.forEach(p =>
+      p.colors.forEach(c =>
+        c.sizes.forEach(z => {
+          const k = p.slug + "|" + c.name + "|" + z.size;
+
+          if (k in s.available) {
+            z.available = !!s.available[k];
+          }
+        })
+      )
+    );
+
     return true;
-  } catch (e) { return false; }
+
+  } catch (e) {
+    console.error("Error de conexión con Supabase:", e);
+    return false;
+  }
 }
 
 /* ---- precios (una sola fuente: catalog.json) ---- */

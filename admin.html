@@ -375,6 +375,18 @@ max-width:calc(100% - 32px);
 
 #toast.show {opacity:1}
 [hidden] {display:none!important}
+  .photo-upload {
+  padding: 12px 14px;
+  border-top: 1px solid var(--soft);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.photo-upload input {
+  max-width: 100%;
+}
 </style>
 </head>
 
@@ -597,14 +609,68 @@ renderStock();
 renderOrders();
 }
 
+
 function renderStock() {
 
-const s = sold();
-const groups = {};
+  const s = sold();
+  const groups = {};
 
-data.variants.forEach(v => {
-(groups[v.slug] ||= {name:v.name,rows:[]}).rows.push(v);
-});
+  data.variants.forEach(v => {
+    (groups[v.slug] ||= {name:v.name,rows:[]}).rows.push(v);
+  });
+
+  $("#viewStock").innerHTML =
+  `<p class="note">Cargá el stock de cada talle. Cada pedido descuenta automáticamente.</p>` +
+
+  Object.entries(groups).map(([slug,g]) => `
+    <div class="prod">
+      <h2>${esc(g.name)}</h2>
+
+      <div class="photo-upload">
+        <label>
+          FOTO DEL MODELO
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            data-photo-slug="${esc(slug)}">
+        </label>
+      </div>
+
+      ${g.rows.map(v => {
+
+        const st = v.qty === null
+          ? ["b-free","Sin control"]
+          : v.qty > 0
+          ? ["b-ok","Disponible"]
+          : ["b-out","Sin stock"];
+
+        return `
+          <div class="row" data-key="${esc(v.key)}">
+            <div class="vname">
+              ${esc(v.color)} · talle ${esc(v.size)}
+              <small>Pedidas: ${s[v.key] || 0}</small>
+            </div>
+
+            <div>
+              <span class="badge ${st[0]}">${st[1]}</span>
+            </div>
+
+            <div>
+              <input type="number" min="0" max="9999"
+                placeholder="—"
+                value="${v.qty === null ? "" : v.qty}">
+            </div>
+
+            <div class="acts">
+              <button class="btn" type="button" data-save>Guardar</button>
+              <button class="btn ghost" type="button" data-zero>Agotar</button>
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `).join("");
+}
 
 $("#viewStock").innerHTML =
 `<p class="note">Cargá cuántas unidades tenés de cada talle. Cada pedido descuenta solo; si cancelás un pedido, se devuelven. Si dejás la cantidad vacía, esa variante no se controla (figura como disponible). Con 0 aparece como sin stock en la tienda.</p>` +
@@ -659,6 +725,45 @@ value="${v.qty === null ? "" : v.qty}">
 `).join("");
 }
 
+async function uploadPhoto(slug, file) {
+  try {
+    if (!file.type.startsWith("image/")) {
+      throw new Error("Seleccioná una imagen.");
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error("La imagen no puede superar 5 MB.");
+    }
+
+    toast("Subiendo foto...");
+
+    const { error } = await sb.storage
+      .from("product-photos")
+      .upload(`${slug}/foto`, file, {
+        upsert: true,
+        contentType: file.type
+      });
+
+    if (error) throw error;
+
+    toast("¡Foto subida correctamente!");
+
+  } catch (error) {
+    toast("Error: " + error.message);
+  }
+}
+
+document.addEventListener("change", async e => {
+  const input = e.target;
+
+  if (!input.matches("[data-photo-slug]")) return;
+
+  const file = input.files[0];
+  if (!file) return;
+
+  await uploadPhoto(input.dataset.photoSlug, file);
+  input.value = "";
+});
 async function saveQty(key, qty) {
 
 try {

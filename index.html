@@ -739,13 +739,15 @@ function productPhotos(p){
   const fallback = p && Array.isArray(p.photos) ? p.photos : [];
   return fallback.length ? fallback : (p && p.slug ? [storagePublicUrl(p.slug, "foto")] : []);
 }
+
 function photo(p, i=0, label){
-  const photos = productPhotos(p);
-  const src = photos[i] || photos[0];
-  if (src) {
-    return `<div class="ph"><img class="ph-img" src="${esc(src)}" alt="${esc(p.name)}" loading="lazy"></div>`;
-  }
-  return `<div class="ph" role="img" aria-label="Espacio para foto de ${esc(label || (p ? p.name : "campaña"))}"><img class="wm" src="assets/isotipo.png" alt=""><div class="cap"><span>${esc(label || (p ? p.name : "Campaña"))}</span><span>Foto próximamente</span></div></div>`;
+  return `<div class="ph" role="img" aria-label="Espacio para foto de ${esc(label || (p ? p.name : "campaña"))}">
+    <img class="wm" src="assets/isotipo.png" alt="">
+    <div class="cap">
+      <span>${esc(label || (p ? p.name : "Campaña"))}</span>
+      <span>Foto próximamente</span>
+    </div>
+  </div>`;
 }
 function galleryHTML(p){
   const photos = productPhotos(p);

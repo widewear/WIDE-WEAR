@@ -954,20 +954,37 @@ function viewCheckout(){
 }
 
 function waText(o){ return "Hola! Quiero confirmar este pedido de WIDE WEAR:\n\n" + orderText(o); }
+
 function viewOrder(){
   const o = state.lastOrder;
   if (!o) return viewNotFound();
+
   const saved = o.result.status === "saved";
   const wa = CONFIG.contact.whatsapp, ig = CONFIG.contact.instagram;
   const waHref = wa.number ? `https://wa.me/${wa.number}?text=${encodeURIComponent(waText(o))}` : "";
   const igHref = ig.handle ? `https://ig.me/m/${ig.handle}` : (ig.url || "");
+
+  const isTransfer = o.payment?.id === "transferencia";
+
   return `<div class="view"><div class="wrap" style="padding-block:30px 80px">
     <div class="folio" style="margin-bottom:22px"><span>Pedido ${esc(o.id)}</span></div>
     <h1 class="display page-title" style="margin-bottom:22px">${saved ? "Pedido recibido" : "Pedido armado"}</h1>
     <div class="ok-box">
       ${saved
-        ? `<div class="okmsg">Recibimos tu pedido. Escribinos por WhatsApp o Instagram y coordinamos el pago y la entrega.</div>`
+        ? `<div class="okmsg">Recibimos tu pedido. ${isTransfer
+          ? "Para completar tu compra, realizá la transferencia con los siguientes datos:"
+          : "Escribinos por WhatsApp o Instagram y coordinamos el pago y la entrega."}</div>`
         : `<div class="warn">No pudimos registrar el pedido en la tienda. Enviá este resumen por WhatsApp o Instagram para que lo tomemos igual.</div>`}
+
+      ${saved && isTransfer ? `
+        <div class="transfer-box" style="margin:20px 0;padding:20px;border:1px solid var(--line);border-radius:12px">
+          <p style="margin-bottom:8px"><b>Datos para transferir — Mercado Pago</b></p>
+          <p style="margin-bottom:6px">Alias: <b>widewear.ar</b></p>
+          <p style="margin-bottom:12px">Titular: <b>Ticiana Bacino</b></p>
+          <p class="note">Una vez realizada la transferencia, enviá el comprobante por WhatsApp para confirmar tu pedido.</p>
+        </div>
+      ` : ""}
+
       <pre class="order" id="orderText">${esc(orderText(o))}</pre>
       <div class="cta-row">
         ${waHref ? `<a class="btn" href="${esc(waHref)}" target="_blank" rel="noopener">Enviar por WhatsApp</a>` : ""}

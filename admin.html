@@ -115,10 +115,23 @@ let pw = ""; try { pw = sessionStorage.getItem("ww-admin") || ""; } catch(e){}
 let data = { variants: [], orders: [] }, filter = "todos", cancelAsk = null;
 
 function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2400); }
-async function api(path, opts = {}){
-  const r = await fetch("/api/admin/" + path, { ...opts, headers: { "content-type": "application/json", "x-admin-password": pw } });
+async function api(path, opts = {}) {
+  const r = await fetch(`${API_URL}/api/admin/${path}`, {
+    ...opts,
+    headers: {
+      "content-type": "application/json",
+      "x-admin-password": pw
+    }
+  });
+
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(d.error || "Error"); e.status = r.status; throw e; }
+
+  if (!r.ok) {
+    const e = new Error(d.error || "Error del servidor");
+    e.status = r.status;
+    throw e;
+  }
+
   return d;
 }
 async function load(){

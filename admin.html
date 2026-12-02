@@ -683,12 +683,19 @@ async function uploadPhoto(slug, file) {
 
     toast("Subiendo foto...");
 
-    const { error } = await sb.storage
-      .from("product-photos")
-      .upload(`${slug}/foto`, file, {
-        upsert: true,
-        contentType: file.type
-      });
+   const { data: uploadData, error } = await sb.storage
+  .from("product-photos")
+  .upload(`${slug}/foto`, file, {
+    upsert: true,
+    contentType: file.type
+  });
+
+console.log("RESULTADO SUBIDA:", uploadData);
+console.log("ERROR COMPLETO:", error);
+
+if (error) {
+  throw new Error(error.message + " | " + error.statusCode);
+}
 const { data: authData } = await sb.auth.getUser();
 
 console.log("USUARIO STORAGE:", authData.user?.id);

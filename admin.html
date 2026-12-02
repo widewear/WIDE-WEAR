@@ -106,6 +106,7 @@ select{min-height:40px;padding:0 10px;border:1.5px solid var(--line);background:
 
 <script>
 const $ = (s, r=document) => r.querySelector(s);
+const API_URL = "https://widewear-api.tomimexatron.workers.dev";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => "$" + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const STATUSES = ["pendiente","confirmado","pagado","entregado","cancelado"];

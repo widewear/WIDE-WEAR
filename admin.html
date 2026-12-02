@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="es">
 <head>
@@ -8,9 +9,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
+
 <style>
-:root{--bg:#EDE1CC;--surface:#FFFFFF;--fg:#0C0C0C;--navy:#0E2339;--muted:#5F5C56;--line:#0C0C0C;--soft:rgba(12,12,12,.18);--red:#A33A3A;--green:#2F6B47;--amber:#9A6B14;
-  --display:"Bebas Neue","Arial Narrow",Impact,sans-serif;--sans:"Helvetica Neue","Inter",Helvetica,Arial,sans-serif}
+:root{
+--bg:#EDE1CC;--surface:#FFFFFF;--fg:#0C0C0C;
+--navy:#0E2339;--muted:#5F5C56;--line:#0C0C0C;
+--soft:rgba(12,12,12,.18);--red:#A33A3A;
+--green:#2F6B47;--amber:#9A6B14;
+--display:"Bebas Neue","Arial Narrow",Impact,sans-serif;
+--sans:"Helvetica Neue","Inter",Helvetica,Arial,sans-serif
+}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
 .wrap{max-width:1000px;margin-inline:auto;padding-inline:16px}
@@ -34,7 +42,7 @@ header .btn:hover{background:var(--bg);color:var(--navy)}
 .login{max-width:380px;margin:60px auto;background:var(--surface);border:1px solid var(--line);padding:26px;display:flex;flex-direction:column;gap:14px}
 .login h1{font-family:var(--display);font-size:2.2rem;letter-spacing:.04em;text-transform:uppercase}
 label{font-size:.64rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;display:block;margin-bottom:6px}
-input[type=password],input[type=number]{width:100%;min-height:46px;padding:0 12px;border:1.5px solid var(--line);border-radius:0;background:var(--bg);font-size:16px}
+input[type=email],input[type=password],input[type=number]{width:100%;min-height:46px;padding:0 12px;border:1.5px solid var(--line);border-radius:0;background:var(--bg);font-size:16px}
 .err{color:var(--red);font-weight:600;min-height:1.2em;font-size:.82rem}
 .sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:18px}
 @media(min-width:700px){.sum{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -49,7 +57,7 @@ input[type=password],input[type=number]{width:100%;min-height:46px;padding:0 12p
 .prod h2{font-family:var(--display);font-size:1.7rem;letter-spacing:.04em;padding:10px 14px;border-bottom:1px solid var(--line)}
 .row{display:grid;grid-template-columns:1fr;gap:10px;padding:12px 14px;border-bottom:1px solid var(--soft);align-items:center}
 .row:last-child{border-bottom:0}
-@media(min-width:700px){.row{grid-template-columns:minmax(150px,1.2fr) minmax(110px,.8fr) 110px auto;}}
+@media(min-width:700px){.row{grid-template-columns:minmax(150px,1.2fr) minmax(110px,.8fr) 110px auto}}
 .vname{font-weight:700}
 .vname small{display:block;font-weight:500;color:var(--muted);font-size:.72rem}
 .badge{display:inline-block;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:3px 8px;color:#fff}
@@ -77,60 +85,88 @@ select{min-height:40px;padding:0 10px;border:1.5px solid var(--line);background:
 [hidden]{display:none!important}
 </style>
 </head>
+
 <body>
-<header><div class="wrap bar">
-  <img src="assets/logo-principal.png" alt="WIDE WEAR">
-  <span class="ttl">Administración</span>
-  <span id="hdrBtns" hidden style="display:flex;gap:8px"><button class="btn" id="refresh" type="button">Actualizar</button><button class="btn" id="logout" type="button">Salir</button></span>
-</div></header>
+
+<header>
+<div class="wrap bar">
+<img src="assets/logo-principal.png" alt="WIDE WEAR">
+<span class="ttl">Administración</span>
+<span id="hdrBtns" hidden style="display:flex;gap:8px">
+<button class="btn" id="refresh" type="button">Actualizar</button>
+<button class="btn" id="logout" type="button">Salir</button>
+</span>
+</div>
+</header>
 
 <main class="wrap">
 
 <form class="login" id="login">
-  <h1>Ingresar</h1>
+<h1>Ingresar</h1>
 
-  <div>
-    <label for="email">Correo electrónico</label>
-    <input id="email" type="email" autocomplete="username" required>
-  </div>
+<div>
+<label for="email">Correo electrónico</label>
+<input id="email" type="email" autocomplete="username" required>
+</div>
 
-  <div>
-    <label for="pw">Contraseña de administrador</label>
-    <input id="pw" type="password" autocomplete="current-password" required>
-  </div>
+<div>
+<label for="pw">Contraseña de administrador</label>
+<input id="pw" type="password" autocomplete="current-password" required>
+</div>
 
-  <div class="err" id="loginErr" role="alert"></div>
+<div class="err" id="loginErr" role="alert"></div>
 
-  <button class="btn" type="submit">Entrar</button>
+<button class="btn" type="submit">Entrar</button>
 </form>
 
-  <section id="app" hidden>
-    <div class="sum" id="sum"></div>
-    <div class="tabs" role="tablist">
-      <button class="tab" role="tab" id="tabStock" aria-selected="true" type="button">Stock</button>
-      <button class="tab" role="tab" id="tabOrders" aria-selected="false" type="button">Pedidos</button>
-    </div>
-    <div id="viewStock"></div>
-    <div id="viewOrders" hidden></div>
-  </section>
+<section id="app" hidden>
+<div class="sum" id="sum"></div>
+
+<div class="tabs" role="tablist">
+<button class="tab" role="tab" id="tabStock" aria-selected="true" type="button">Stock</button>
+<button class="tab" role="tab" id="tabOrders" aria-selected="false" type="button">Pedidos</button>
+</div>
+
+<div id="viewStock"></div>
+<div id="viewOrders" hidden></div>
+</section>
+
 </main>
+
 <div id="toast" role="status" aria-live="polite"></div>
-  
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script>
 const $ = (s, r=document) => r.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
 const fmt = n => "$" + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
 const STATUSES = ["pendiente","confirmado","pagado","entregado","cancelado"];
-const STATUS_LABEL = { pendiente:"Pendiente", confirmado:"Confirmado", pagado:"Pagado", entregado:"Entregado", cancelado:"Cancelado" };
+
+const STATUS_LABEL = {
+pendiente:"Pendiente",
+confirmado:"Confirmado",
+pagado:"Pagado",
+entregado:"Entregado",
+cancelado:"Cancelado"
+};
 
 const SUPABASE_URL = "https://iyqmjutnllnffcvxamgq.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_5h0iK48_2eFfPn56NvdyEg_rSOBZ2xm";
 
+if (!window.supabase) {
+  $("#loginErr").textContent = "No se pudo cargar Supabase. Revisá tu conexión.";
+  throw new Error("Supabase JS no está disponible.");
+}
+
 const supabase = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY
+SUPABASE_URL,
+SUPABASE_ANON_KEY
 );
 
 let session = null;
@@ -138,156 +174,321 @@ let data = { variants: [], orders: [] };
 let filter = "todos", cancelAsk = null;
 
 function toast(m) {
-  const t = $("#toast");
-  t.textContent = m;
-  t.classList.add("show");
-  clearTimeout(toast._t);
-  toast._t = setTimeout(() => t.classList.remove("show"), 2400);
+const t = $("#toast");
+t.textContent = m;
+t.classList.add("show");
+clearTimeout(toast._t);
+toast._t = setTimeout(() => t.classList.remove("show"), 2400);
 }
 
 async function api(path, opts = {}) {
-  const { data: result } = await supabase.auth.getSession();
-  session = result.session;
+const { data: result, error } = await supabase.auth.getSession();
 
-  if (!session) throw new Error("Sesión no iniciada.");
+if (error) throw error;
 
-  const r = await fetch(
-    `${SUPABASE_URL}/functions/v1/rapid-handler/admin/${path}`,
-    {
-      ...opts,
-      headers: {
-        "content-type": "application/json",
-        "Authorization": `Bearer ${session.access_token}`,
-        "apikey": SUPABASE_ANON_KEY,
-        ...(opts.headers || {})
-      }
-    }
-  );
+session = result.session;
 
-  const d = await r.json().catch(() => ({}));
+if (!session) throw new Error("Sesión no iniciada.");
 
-  if (!r.ok) {
-    const e = new Error(d.error || "Error");
-    e.status = r.status;
-    throw e;
-  }
+const r = await fetch(
+`${SUPABASE_URL}/functions/v1/rapid-handler/admin/${path}`,
+{
+...opts,
+headers: {
+"content-type": "application/json",
+"Authorization": `Bearer ${session.access_token}`,
+"apikey": SUPABASE_ANON_KEY,
+...(opts.headers || {})
+}
+}
+);
 
-  return d;
+const d = await r.json().catch(() => ({}));
+
+if (!r.ok) {
+const e = new Error(d.error || `Error HTTP ${r.status}`);
+e.status = r.status;
+throw e;
+}
+
+return d;
 }
 
 async function load() {
-  data = await api("data");
-  $("#login").hidden = true;
-  $("#app").hidden = false;
-  $("#hdrBtns").hidden = false;
-  render();
+try {
+data = await api("data");
+
+$("#login").hidden = true;
+$("#app").hidden = false;
+$("#hdrBtns").hidden = false;
+
+render();
+
+} catch (err) {
+$("#login").hidden = false;
+$("#app").hidden = true;
+$("#hdrBtns").hidden = true;
+
+$("#loginErr").textContent =
+"Error al cargar el administrador: " + err.message;
+
+throw err;
+}
 }
 
-function sold(){ const m = {}; data.orders.filter(o => o.status !== "cancelado").forEach(o => o.items.forEach(i => { const k = i.slug+"|"+i.color+"|"+i.size; m[k] = (m[k]||0) + i.qty; })); return m; }
-function render(){
-  const act = data.orders.filter(o => o.status !== "cancelado");
-  const units = act.reduce((a,o) => a + o.items.reduce((b,i) => b + i.qty, 0), 0);
-  $("#sum").innerHTML = `<div><b>${data.orders.filter(o=>o.status==="pendiente").length}</b><span>Pedidos pendientes</span></div>
-    <div><b>${act.length}</b><span>Pedidos activos</span></div>
-    <div><b>${units}</b><span>Unidades pedidas</span></div>
-    <div><b>${fmt(act.reduce((a,o) => a + o.totals.total, 0))}</b><span>Total pedido</span></div>`;
-  renderStock(); renderOrders();
+function sold() {
+const m = {};
+data.orders
+.filter(o => o.status !== "cancelado")
+.forEach(o => o.items.forEach(i => {
+const k = i.slug+"|"+i.color+"|"+i.size;
+m[k] = (m[k]||0) + i.qty;
+}));
+return m;
 }
 
-function renderStock(){
-  const s = sold(), groups = {};
-  data.variants.forEach(v => (groups[v.slug] ||= { name: v.name, rows: [] }).rows.push(v));
-  $("#viewStock").innerHTML = `<p class="note">Cargá cuántas unidades tenés de cada talle. Cada pedido descuenta solo; si cancelás un pedido, se devuelven. Si dejás la cantidad vacía, esa variante no se controla (figura como disponible). Con 0 aparece como sin stock en la tienda.</p>` +
-    Object.values(groups).map(g => `<div class="prod"><h2>${esc(g.name)}</h2>${g.rows.map(v => {
-      const st = v.qty === null ? ["b-free","Sin control"] : v.qty > 0 ? ["b-ok","Disponible"] : ["b-out","Sin stock"];
-      return `<div class="row" data-key="${esc(v.key)}">
-        <div class="vname">${esc(v.color)} · talle ${esc(v.size)}<small>Pedidas: ${s[v.key] || 0}</small></div>
-        <div><span class="badge ${st[0]}">${st[1]}</span></div>
-        <div><label class="vh" style="position:absolute;left:-9999px" for="q-${esc(v.key)}">Cantidad ${esc(g.name)} ${esc(v.color)} ${esc(v.size)}</label><input id="q-${esc(v.key)}" type="number" min="0" max="9999" inputmode="numeric" placeholder="—" value="${v.qty === null ? "" : v.qty}"></div>
-        <div class="acts"><button class="btn" type="button" data-save>Guardar</button><button class="btn ghost" type="button" data-zero>Agotar</button></div>
-      </div>`; }).join("")}</div>`).join("");
-}
-async function saveQty(key, qty){
-  try { await api("stock", { method: "POST", body: JSON.stringify({ key, qty }) }); toast("Stock guardado"); await load(); }
-  catch(e){ toast(e.message); if (e.status === 401) logout(); }
+function render() {
+const act = data.orders.filter(o => o.status !== "cancelado");
+const units = act.reduce((a,o) => a + o.items.reduce((b,i) => b + i.qty, 0), 0);
+
+$("#sum").innerHTML = `
+<div><b>${data.orders.filter(o=>o.status==="pendiente").length}</b><span>Pedidos pendientes</span></div>
+<div><b>${act.length}</b><span>Pedidos activos</span></div>
+<div><b>${units}</b><span>Unidades pedidas</span></div>
+<div><b>${fmt(act.reduce((a,o) => a + o.totals.total, 0))}</b><span>Total pedido</span></div>`;
+
+renderStock();
+renderOrders();
 }
 
-function renderOrders(){
-  const list = data.orders.filter(o => filter === "todos" || o.status === filter);
-  const chips = ["todos", ...STATUSES].map(f => `<button class="chip" type="button" data-f="${f}" aria-pressed="${filter===f}">${f==="todos"?"Todos":STATUS_LABEL[f]}</button>`).join("");
-  $("#viewOrders").innerHTML = `<div class="chips">${chips}</div>` + (list.length ? list.map(o => {
-    const c = o.customer, canceled = o.status === "cancelado";
-    return `<article class="order" data-id="${esc(o.id)}">
-      <div class="o-head"><b>${esc(o.id)}</b><span>${new Date(o.createdAt).toLocaleString("es-AR")}</span><span class="badge b-${esc(o.status)}">${STATUS_LABEL[o.status] || esc(o.status)}</span></div>
-      <div class="o-body">
-        <div><h3>Productos</h3><ul class="items">${o.items.map(i => `<li><span>${esc(i.name)} · ${esc(i.color)} · ${esc(i.size)} × ${i.qty}</span><span>${fmt(i.subtotal)}</span></li>`).join("")}</ul>
-          <div class="tot"><span>Total (${esc(o.payment.label)})</span><span>${fmt(o.totals.total)}</span></div></div>
-        <div><h3>Cliente</h3><p><b>${esc(c.nombre)}</b></p><p>${esc(c.tel)} · <a href="mailto:${esc(c.mail)}">${esc(c.mail)}</a></p>
-          <h3 style="margin-top:10px">Entrega — ${esc(o.delivery.label)}</h3><p>${esc(c.dir)}, ${esc(c.loc)}, ${esc(c.prov)} (CP ${esc(c.cp)})</p></div>
-      </div>
-      ${canceled ? `<div class="o-foot"><span class="note" style="margin:0">Pedido cancelado: el stock fue devuelto.</span></div>` : `<div class="o-foot">
-        <label class="vh" style="position:absolute;left:-9999px" for="s-${esc(o.id)}">Estado</label>
-        <select id="s-${esc(o.id)}">${STATUSES.map(s => `<option value="${s}" ${s===(cancelAsk===o.id?"cancelado":o.status)?"selected":""}>${STATUS_LABEL[s]}</option>`).join("")}</select>
-        <button class="btn ${cancelAsk===o.id?"danger":""}" type="button" data-status>${cancelAsk===o.id ? "Confirmar cancelación (devuelve stock)" : "Actualizar estado"}</button>
-        ${cancelAsk===o.id ? `<button class="btn ghost" type="button" data-nocancel>No cancelar</button>` : ""}
-      </div>`}
-    </article>`; }).join("") : `<div class="empty">No hay pedidos en esta vista.</div>`);
+function renderStock() {
+const s = sold(), groups = {};
+
+data.variants.forEach(v => (groups[v.slug] ||= { name: v.name, rows: [] }).rows.push(v));
+
+$("#viewStock").innerHTML =
+`<p class="note">Cargá cuántas unidades tenés de cada talle. Cada pedido descuenta solo; si cancelás un pedido, se devuelven. Si dejás la cantidad vacía, esa variante no se controla (figura como disponible). Con 0 aparece como sin stock en la tienda.</p>` +
+Object.values(groups).map(g =>
+`<div class="prod"><h2>${esc(g.name)}</h2>${g.rows.map(v => {
+const st = v.qty === null ? ["b-free","Sin control"] : v.qty > 0 ? ["b-ok","Disponible"] : ["b-out","Sin stock"];
+
+return `<div class="row" data-key="${esc(v.key)}">
+<div class="vname">${esc(v.color)} · talle ${esc(v.size)}<small>Pedidas: ${s[v.key] || 0}</small></div>
+<div><span class="badge ${st[0]}">${st[1]}</span></div>
+<div>
+<label style="position:absolute;left:-9999px" for="q-${esc(v.key)}">Cantidad ${esc(g.name)} ${esc(v.color)} ${esc(v.size)}</label>
+<input id="q-${esc(v.key)}" type="number" min="0" max="9999" inputmode="numeric" placeholder="—" value="${v.qty === null ? "" : v.qty}">
+</div>
+<div class="acts">
+<button class="btn" type="button" data-save>Guardar</button>
+<button class="btn ghost" type="button" data-zero>Agotar</button>
+</div>
+</div>`;
+}).join("")}</div>`
+).join("");
+}
+
+async function saveQty(key, qty) {
+try {
+await api("stock", {
+method: "POST",
+body: JSON.stringify({ key, qty })
+});
+toast("Stock guardado");
+await load();
+} catch(e) {
+toast(e.message);
+if (e.status === 401) logout();
+}
+}
+
+function renderOrders() {
+const list = data.orders.filter(o => filter === "todos" || o.status === filter);
+
+const chips = ["todos", ...STATUSES].map(f =>
+`<button class="chip" type="button" data-f="${f}" aria-pressed="${filter===f}">
+${f==="todos"?"Todos":STATUS_LABEL[f]}
+</button>`
+).join("");
+
+$("#viewOrders").innerHTML =
+`<div class="chips">${chips}</div>` +
+(list.length ? list.map(o => {
+const c = o.customer, canceled = o.status === "cancelado";
+
+return `<article class="order" data-id="${esc(o.id)}">
+<div class="o-head">
+<b>${esc(o.id)}</b>
+<span>${new Date(o.createdAt).toLocaleString("es-AR")}</span>
+<span class="badge b-${esc(o.status)}">${STATUS_LABEL[o.status] || esc(o.status)}</span>
+</div>
+
+<div class="o-body">
+<div>
+<h3>Productos</h3>
+<ul class="items">
+${o.items.map(i => `<li><span>${esc(i.name)} · ${esc(i.color)} · ${esc(i.size)} × ${i.qty}</span><span>${fmt(i.subtotal)}</span></li>`).join("")}
+</ul>
+<div class="tot">
+<span>Total (${esc(o.payment.label)})</span>
+<span>${fmt(o.totals.total)}</span>
+</div>
+</div>
+
+<div>
+<h3>Cliente</h3>
+<p><b>${esc(c.nombre)}</b></p>
+<p>${esc(c.tel)} · <a href="mailto:${esc(c.mail)}">${esc(c.mail)}</a></p>
+<h3 style="margin-top:10px">Entrega — ${esc(o.delivery.label)}</h3>
+<p>${esc(c.dir)}, ${esc(c.loc)}, ${esc(c.prov)} (CP ${esc(c.cp)})</p>
+</div>
+</div>
+
+${canceled
+? `<div class="o-foot"><span class="note" style="margin:0">Pedido cancelado: el stock fue devuelto.</span></div>`
+: `<div class="o-foot">
+<label style="position:absolute;left:-9999px" for="s-${esc(o.id)}">Estado</label>
+<select id="s-${esc(o.id)}">
+${STATUSES.map(s => `<option value="${s}" ${s===(cancelAsk===o.id?"cancelado":o.status)?"selected":""}>${STATUS_LABEL[s]}</option>`).join("")}
+</select>
+<button class="btn ${cancelAsk===o.id?"danger":""}" type="button" data-status>
+${cancelAsk===o.id ? "Confirmar cancelación (devuelve stock)" : "Actualizar estado"}
+</button>
+${cancelAsk===o.id ? `<button class="btn ghost" type="button" data-nocancel>No cancelar</button>` : ""}
+</div>`}
+</article>`;
+}).join("") : `<div class="empty">No hay pedidos en esta vista.</div>`);
 }
 
 document.addEventListener("click", async e => {
-  const b = e.target.closest("button"); if (!b) return;
-  if (b.id === "tabStock" || b.id === "tabOrders") {
-    const st = b.id === "tabStock"; $("#tabStock").setAttribute("aria-selected", st); $("#tabOrders").setAttribute("aria-selected", !st);
-    $("#viewStock").hidden = !st; $("#viewOrders").hidden = st; return;
-  }
-  if (b.id === "refresh") { try { await load(); toast("Actualizado"); } catch(err){ toast(err.message); } return; }
-  if (b.id === "logout") return logout();
-  if (b.dataset.f) { filter = b.dataset.f; return renderOrders(); }
-  const row = b.closest(".row");
-  if (row && b.hasAttribute("data-save")) { const v = row.querySelector("input").value.trim(); return saveQty(row.dataset.key, v === "" ? null : Number(v)); }
-  if (row && b.hasAttribute("data-zero")) return saveQty(row.dataset.key, 0);
-  const ord = b.closest(".order");
-  if (ord && b.hasAttribute("data-nocancel")) { cancelAsk = null; return renderOrders(); }
-  if (ord && b.hasAttribute("data-status")) {
-    const id = ord.dataset.id, status = ord.querySelector("select").value;
-    if (status === "cancelado" && cancelAsk !== id) { cancelAsk = id; return renderOrders(); }
-    try { await api("order-status", { method: "POST", body: JSON.stringify({ id, status }) }); cancelAsk = null; toast("Pedido actualizado"); await load(); }
-    catch(err){ toast(err.message); if (err.status === 401) logout(); }
-  }
+const b = e.target.closest("button");
+if (!b) return;
+
+if (b.id === "tabStock" || b.id === "tabOrders") {
+const st = b.id === "tabStock";
+$("#tabStock").setAttribute("aria-selected", st);
+$("#tabOrders").setAttribute("aria-selected", !st);
+$("#viewStock").hidden = !st;
+$("#viewOrders").hidden = st;
+return;
+}
+
+if (b.id === "refresh") {
+try {
+await load();
+toast("Actualizado");
+} catch(err) {
+toast(err.message);
+}
+return;
+}
+
+if (b.id === "logout") return logout();
+
+if (b.dataset.f) {
+filter = b.dataset.f;
+return renderOrders();
+}
+
+const row = b.closest(".row");
+
+if (row && b.hasAttribute("data-save")) {
+const v = row.querySelector("input").value.trim();
+return saveQty(row.dataset.key, v === "" ? null : Number(v));
+}
+
+if (row && b.hasAttribute("data-zero")) {
+return saveQty(row.dataset.key, 0);
+}
+
+const ord = b.closest(".order");
+
+if (ord && b.hasAttribute("data-nocancel")) {
+cancelAsk = null;
+return renderOrders();
+}
+
+if (ord && b.hasAttribute("data-status")) {
+const id = ord.dataset.id;
+const status = ord.querySelector("select").value;
+
+if (status === "cancelado" && cancelAsk !== id) {
+cancelAsk = id;
+return renderOrders();
+}
+
+try {
+await api("order-status", {
+method: "POST",
+body: JSON.stringify({ id, status })
+});
+
+cancelAsk = null;
+toast("Pedido actualizado");
+await load();
+
+} catch(err) {
+toast(err.message);
+if (err.status === 401) logout();
+}
+}
 });
 
 $("#login").addEventListener("submit", async e => {
-  e.preventDefault();
+e.preventDefault();
 
-  $("#loginErr").textContent = "";
+const btn = $("#login button[type=submit]");
+btn.disabled = true;
+btn.textContent = "INGRESANDO...";
+$("#loginErr").textContent = "";
 
-  const email = $("#email").value.trim();
-  const password = $("#pw").value;
+const email = $("#email").value.trim();
+const password = $("#pw").value;
 
-  try {
-    const { data: result, error } =
-      await supabase.auth.signInWithPassword({
-        email,
-        password
-      });
+try {
+const { data: result, error } =
+await supabase.auth.signInWithPassword({
+email,
+password
+});
 
-    if (error) throw error;
+if (error) throw error;
 
-    session = result.session;
-    await load();
+session = result.session;
 
-  } catch (err) {
-    $("#loginErr").textContent =
-      err.message || "No se pudo ingresar.";
-  }
+if (!session) {
+throw new Error("Supabase no devolvió una sesión.");
+}
+
+await load();
+
+} catch(err) {
+$("#loginErr").textContent =
+"Error: " + (err.message || "No se pudo ingresar.");
+
+} finally {
+btn.disabled = false;
+btn.textContent = "Entrar";
+}
 });
 
 async function logout() {
-  await supabase.auth.signOut();
-  session = null;
-
-  $("#app").hidden = true;
-  $("#hdrBtns").hidden = true;
-  $("#login").hidden = false;
-  $("#pw").value = "";
+try {
+await supabase.auth.signOut();
+} catch(err) {
+console.error("Error al cerrar sesión:", err);
 }
+
+session = null;
+data = { variants: [], orders: [] };
+
+$("#app").hidden = true;
+$("#hdrBtns").hidden = true;
+$("#login").hidden = false;
+$("#pw").value = "";
+$("#loginErr").textContent = "";
+}
+</script>
+
+</body>
+</html>

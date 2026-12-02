@@ -979,16 +979,42 @@ function viewOrder(){
     </div>
   </div></div>`;
 }
+
 function orderText(o){
   const L = [];
   L.push(`WIDE WEAR — Pedido ${o.id}`, "");
-  o.items.forEach(i => L.push(`• ${i.name} — ${i.color} / ${i.size} x${i.qty} — ${fmt(i.unit)} c/u = ${fmt(i.subtotal)}`));
-  L.push("", `Subtotal (lista): ${fmt(o.totals.list)}`);
-  if (o.totals.discount > 0) L.push(`Descuento ${P.promoPercent}%: −${fmt(o.totals.discount)}`);
-  L.push(`Total: ${fmt(o.totals.total)}${o.delivery.id==="envio" ? " (+ envío a coordinar)" : ""}`, "");
-  L.push(`Pago: ${o.payment.label}`, `Entrega: ${o.delivery.label}`, "");
-  const c = o.customer;
-  L.push(`${c.nombre}`, `Tel: ${c.tel} · ${c.mail}`, `${c.dir}, ${c.loc}, ${c.prov} (CP ${c.cp})`);
+
+  const items = Array.isArray(o.items) ? o.items : [];
+
+  items.forEach(i => L.push(
+    `• ${i.name} — ${i.color} / ${i.size} x${i.qty} — ${fmt(i.unit)} c/u = ${fmt(i.subtotal)}`
+  ));
+
+  L.push("", `Subtotal (lista): ${fmt(o.totals?.list ?? 0)}`);
+
+  if ((o.totals?.discount ?? 0) > 0) {
+    L.push(`Descuento ${P.promoPercent}%: −${fmt(o.totals.discount)}`);
+  }
+
+  L.push(
+    `Total: ${fmt(o.totals?.total ?? 0)}${o.delivery?.id === "envio" ? " (+ envío a coordinar)" : ""}`,
+    ""
+  );
+
+  L.push(
+    `Pago: ${o.payment?.label || "No especificado"}`,
+    `Entrega: ${o.delivery?.label || "No especificada"}`,
+    ""
+  );
+
+  const c = o.customer || {};
+
+  L.push(
+    c.nombre || "",
+    `Tel: ${c.tel || ""} · ${c.mail || ""}`,
+    `${c.dir || ""}, ${c.loc || ""}, ${c.prov || ""} (CP ${c.cp || ""})`
+  );
+
   return L.join("\n");
 }
 

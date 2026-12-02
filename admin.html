@@ -689,7 +689,10 @@ async function uploadPhoto(slug, file) {
         upsert: true,
         contentType: file.type
       });
+const { data: authData } = await sb.auth.getUser();
 
+console.log("USUARIO STORAGE:", authData.user?.id);
+console.log("EMAIL STORAGE:", authData.user?.email);
     if (error) throw error;
 
     toast("¡Foto subida correctamente!");

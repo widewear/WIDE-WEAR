@@ -741,12 +741,8 @@ function productPhotos(p){
 }
 
 function photo(p, i=0, label){
-  return `<div class="ph" role="img" aria-label="Espacio para foto de ${esc(label || (p ? p.name : "campaña"))}">
+  return `<div class="ph" role="img">
     <img class="wm" src="assets/isotipo.png" alt="">
-    <div class="cap">
-      <span>${esc(label || (p ? p.name : "Campaña"))}</span>
-      <span>Foto próximamente</span>
-    </div>
   </div>`;
 }
 function galleryHTML(p){

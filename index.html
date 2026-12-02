@@ -687,9 +687,20 @@ function totals(){
 }
 
 /* ---- fotos / espacios preparados ---- */
+
 function photo(p, i=0, label){
-  const src = p && p.photos && p.photos[i];
-  if (src) return `<div class="ph"><img class="ph-img" src="${esc(src)}" alt="${esc(p.name)}" loading="lazy"></div>`;
+  const slug = p && p.slug;
+
+  const supabasePhoto = slug
+    ? `https://iyqmjutnllnffcvxamgq.supabase.co/storage/v1/object/public/product-photos/${encodeURIComponent(slug)}/foto`
+    : null;
+
+  const src = supabasePhoto || (p && p.photos && p.photos[i]);
+
+  if (src) {
+    return `<div class="ph"><img class="ph-img" src="${esc(src)}" alt="${esc(p.name)}" loading="lazy"></div>`;
+  }
+
   return `<div class="ph" role="img" aria-label="Espacio para foto de ${esc(label || (p ? p.name : "campaña"))}"><img class="wm" src="assets/isotipo.png" alt=""><div class="cap"><span>${esc(label || (p ? p.name : "Campaña"))}</span><span>Foto próximamente</span></div></div>`;
 }
 

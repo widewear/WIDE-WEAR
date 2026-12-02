@@ -610,8 +610,9 @@ renderOrders();
 }
 
 
-function renderStock() {
 
+
+function renderStock() {
   const s = sold();
   const groups = {};
 
@@ -637,7 +638,6 @@ function renderStock() {
       </div>
 
       ${g.rows.map(v => {
-
         const st = v.qty === null
           ? ["b-free","Sin control"]
           : v.qty > 0
@@ -671,60 +671,6 @@ function renderStock() {
     </div>
   `).join("");
 }
-
-$("#viewStock").innerHTML =
-`<p class="note">Cargá cuántas unidades tenés de cada talle. Cada pedido descuenta solo; si cancelás un pedido, se devuelven. Si dejás la cantidad vacía, esa variante no se controla (figura como disponible). Con 0 aparece como sin stock en la tienda.</p>` +
-
-Object.values(groups).map(g => `
-<div class="prod">
-<h2>${esc(g.name)}</h2>
-
-${g.rows.map(v => {
-
-const st = v.qty === null
-? ["b-free","Sin control"]
-: v.qty > 0
-? ["b-ok","Disponible"]
-: ["b-out","Sin stock"];
-
-return `
-<div class="row" data-key="${esc(v.key)}">
-
-<div class="vname">
-${esc(v.color)} · talle ${esc(v.size)}
-<small>Pedidas: ${s[v.key] || 0}</small>
-</div>
-
-<div>
-<span class="badge ${st[0]}">${st[1]}</span>
-</div>
-
-<div>
-<label style="position:absolute;left:-9999px"
-for="q-${esc(v.key)}">Cantidad ${esc(g.name)} ${esc(v.color)} ${esc(v.size)}</label>
-
-<input id="q-${esc(v.key)}"
-type="number"
-min="0"
-max="9999"
-inputmode="numeric"
-placeholder="—"
-value="${v.qty === null ? "" : v.qty}">
-</div>
-
-<div class="acts">
-<button class="btn" type="button" data-save>Guardar</button>
-<button class="btn ghost" type="button" data-zero>Agotar</button>
-</div>
-
-</div>
-`;
-
-}).join("")}
-</div>
-`).join("");
-}
-
 async function uploadPhoto(slug, file) {
   try {
     if (!file.type.startsWith("image/")) {

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>WIDE WEAR — Administración</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#EDE1CC;--surface:#FFFFFF;--fg:#0C0C0C;--navy:#0E2339;--muted:#5F5C56;--line:#0C0C0C;--soft:rgba(12,12,12,.18);--red:#A33A3A;--green:#2F6B47;--amber:#9A6B14;
+  --display:"Bebas Neue","Arial Narrow",Impact,sans-serif;--sans:"Helvetica Neue","Inter",Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1000px;margin-inline:auto;padding-inline:16px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h1,h2,h3{margin:0;font-weight:400}
+header{background:var(--navy);color:var(--bg);position:sticky;top:0;z-index:10}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px}
+.bar img{width:70px;display:block}
+.bar .ttl{font-family:var(--display);font-size:1.5rem;letter-spacing:.04em;text-transform:uppercase;flex:1;margin-left:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;background:var(--fg);color:var(--bg);border:1.5px solid var(--fg);border-radius:0;font-weight:700;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase}
+.btn:hover{background:transparent;color:var(--fg)}
+.btn.ghost{background:transparent;color:var(--fg)}
+.btn.ghost:hover{background:var(--fg);color:var(--bg)}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn.danger:hover{background:transparent;color:var(--red)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+header .btn{background:transparent;color:var(--bg);border-color:var(--bg);min-height:34px}
+header .btn:hover{background:var(--bg);color:var(--navy)}
+.login{max-width:380px;margin:60px auto;background:var(--surface);border:1px solid var(--line);padding:26px;display:flex;flex-direction:column;gap:14px}
+.login h1{font-family:var(--display);font-size:2.2rem;letter-spacing:.04em;text-transform:uppercase}
+label{font-size:.64rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;display:block;margin-bottom:6px}
+input[type=password],input[type=number]{width:100%;min-height:46px;padding:0 12px;border:1.5px solid var(--line);border-radius:0;background:var(--bg);font-size:16px}
+.err{color:var(--red);font-weight:600;min-height:1.2em;font-size:.82rem}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-block:18px}
+@media(min-width:700px){.sum{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.sum div{background:var(--surface);border:1px solid var(--line);padding:12px 14px}
+.sum b{display:block;font-family:var(--display);font-size:2rem;line-height:1;letter-spacing:.02em}
+.sum span{font-size:.62rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.tab{background:none;border:1.5px solid var(--line);border-bottom:0;padding:10px 18px;font-weight:700;font-size:.7rem;letter-spacing:.14em;text-transform:uppercase}
+.tab[aria-selected=true]{background:var(--fg);color:var(--bg)}
+.note{color:var(--muted);font-size:.8rem;margin-bottom:14px}
+.prod{background:var(--surface);border:1px solid var(--line);margin-bottom:14px}
+.prod h2{font-family:var(--display);font-size:1.7rem;letter-spacing:.04em;padding:10px 14px;border-bottom:1px solid var(--line)}
+.row{display:grid;grid-template-columns:1fr;gap:10px;padding:12px 14px;border-bottom:1px solid var(--soft);align-items:center}
+.row:last-child{border-bottom:0}
+@media(min-width:700px){.row{grid-template-columns:minmax(150px,1.2fr) minmax(110px,.8fr) 110px auto;}}
+.vname{font-weight:700}
+.vname small{display:block;font-weight:500;color:var(--muted);font-size:.72rem}
+.badge{display:inline-block;font-size:.6rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:3px 8px;color:#fff}
+.b-ok{background:var(--green)}.b-out{background:var(--red)}.b-free{background:var(--muted)}
+.b-pendiente{background:var(--amber)}.b-confirmado{background:var(--navy)}.b-pagado{background:var(--green)}.b-entregado{background:var(--fg)}.b-cancelado{background:var(--red)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.order{background:var(--surface);border:1px solid var(--line);margin-bottom:12px}
+.o-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--soft);align-items:center}
+.o-head b{font-size:.9rem;letter-spacing:.04em}
+.o-body{display:grid;gap:14px;padding:14px;grid-template-columns:1fr}
+@media(min-width:700px){.o-body{grid-template-columns:1.1fr 1fr}}
+.o-body h3{font-size:.62rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.o-body p{margin:0;overflow-wrap:anywhere}
+.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.items li{display:flex;justify-content:space-between;gap:10px}
+.tot{border-top:1px solid var(--soft);margin-top:8px;padding-top:8px;display:flex;justify-content:space-between;font-weight:700}
+.o-foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 14px;border-top:1px solid var(--soft);background:rgba(237,225,204,.45)}
+select{min-height:40px;padding:0 10px;border:1.5px solid var(--line);background:var(--surface);border-radius:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{background:transparent;border:1.5px solid var(--line);padding:0 12px;min-height:34px;font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.chip[aria-pressed=true]{background:var(--fg);color:var(--bg)}
+.empty{padding:40px 0;text-align:center;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:11px 18px;font-size:.74rem;font-weight:600;letter-spacing:.08em;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 32px)}
+#toast.show{opacity:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+  <img src="assets/logo-principal.png" alt="WIDE WEAR">
+  <span class="ttl">Administración</span>
+  <span id="hdrBtns" hidden style="display:flex;gap:8px"><button class="btn" id="refresh" type="button">Actualizar</button><button class="btn" id="logout" type="button">Salir</button></span>
+</div></header>
+
+<main class="wrap">
+  <form class="login" id="login">
+    <h1>Ingresar</h1>
+    <div><label for="pw">Contraseña de administrador</label><input id="pw" type="password" autocomplete="current-password" required></div>
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="btn" type="submit">Entrar</button>
+  </form>
+
+  <section id="app" hidden>
+    <div class="sum" id="sum"></div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabStock" aria-selected="true" type="button">Stock</button>
+      <button class="tab" role="tab" id="tabOrders" aria-selected="false" type="button">Pedidos</button>
+    </div>
+    <div id="viewStock"></div>
+    <div id="viewOrders" hidden></div>
+  </section>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => "$" + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const STATUSES = ["pendiente","confirmado","pagado","entregado","cancelado"];
+const STATUS_LABEL = { pendiente:"Pendiente", confirmado:"Confirmado", pagado:"Pagado", entregado:"Entregado", cancelado:"Cancelado" };
+let pw = ""; try { pw = sessionStorage.getItem("ww-admin") || ""; } catch(e){}
+let data = { variants: [], orders: [] }, filter = "todos", cancelAsk = null;
+
+function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2400); }
+async function api(path, opts = {}){
+  const r = await fetch("/api/admin/" + path, { ...opts, headers: { "content-type": "application/json", "x-admin-password": pw } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.error || "Error"); e.status = r.status; throw e; }
+  return d;
+}
+async function load(){
+  data = await api("data");
+  $("#login").hidden = true; $("#app").hidden = false; $("#hdrBtns").hidden = false;
+  render();
+}
+
+function sold(){ const m = {}; data.orders.filter(o => o.status !== "cancelado").forEach(o => o.items.forEach(i => { const k = i.slug+"|"+i.color+"|"+i.size; m[k] = (m[k]||0) + i.qty; })); return m; }
+function render(){
+  const act = data.orders.filter(o => o.status !== "cancelado");
+  const units = act.reduce((a,o) => a + o.items.reduce((b,i) => b + i.qty, 0), 0);
+  $("#sum").innerHTML = `<div><b>${data.orders.filter(o=>o.status==="pendiente").length}</b><span>Pedidos pendientes</span></div>
+    <div><b>${act.length}</b><span>Pedidos activos</span></div>
+    <div><b>${units}</b><span>Unidades pedidas</span></div>
+    <div><b>${fmt(act.reduce((a,o) => a + o.totals.total, 0))}</b><span>Total pedido</span></div>`;
+  renderStock(); renderOrders();
+}
+
+function renderStock(){
+  const s = sold(), groups = {};
+  data.variants.forEach(v => (groups[v.slug] ||= { name: v.name, rows: [] }).rows.push(v));
+  $("#viewStock").innerHTML = `<p class="note">Cargá cuántas unidades tenés de cada talle. Cada pedido descuenta solo; si cancelás un pedido, se devuelven. Si dejás la cantidad vacía, esa variante no se controla (figura como disponible). Con 0 aparece como sin stock en la tienda.</p>` +
+    Object.values(groups).map(g => `<div class="prod"><h2>${esc(g.name)}</h2>${g.rows.map(v => {
+      const st = v.qty === null ? ["b-free","Sin control"] : v.qty > 0 ? ["b-ok","Disponible"] : ["b-out","Sin stock"];
+      return `<div class="row" data-key="${esc(v.key)}">
+        <div class="vname">${esc(v.color)} · talle ${esc(v.size)}<small>Pedidas: ${s[v.key] || 0}</small></div>
+        <div><span class="badge ${st[0]}">${st[1]}</span></div>
+        <div><label class="vh" style="position:absolute;left:-9999px" for="q-${esc(v.key)}">Cantidad ${esc(g.name)} ${esc(v.color)} ${esc(v.size)}</label><input id="q-${esc(v.key)}" type="number" min="0" max="9999" inputmode="numeric" placeholder="—" value="${v.qty === null ? "" : v.qty}"></div>
+        <div class="acts"><button class="btn" type="button" data-save>Guardar</button><button class="btn ghost" type="button" data-zero>Agotar</button></div>
+      </div>`; }).join("")}</div>`).join("");
+}
+async function saveQty(key, qty){
+  try { await api("stock", { method: "POST", body: JSON.stringify({ key, qty }) }); toast("Stock guardado"); await load(); }
+  catch(e){ toast(e.message); if (e.status === 401) logout(); }
+}
+
+function renderOrders(){
+  const list = data.orders.filter(o => filter === "todos" || o.status === filter);
+  const chips = ["todos", ...STATUSES].map(f => `<button class="chip" type="button" data-f="${f}" aria-pressed="${filter===f}">${f==="todos"?"Todos":STATUS_LABEL[f]}</button>`).join("");
+  $("#viewOrders").innerHTML = `<div class="chips">${chips}</div>` + (list.length ? list.map(o => {
+    const c = o.customer, canceled = o.status === "cancelado";
+    return `<article class="order" data-id="${esc(o.id)}">
+      <div class="o-head"><b>${esc(o.id)}</b><span>${new Date(o.createdAt).toLocaleString("es-AR")}</span><span class="badge b-${esc(o.status)}">${STATUS_LABEL[o.status] || esc(o.status)}</span></div>
+      <div class="o-body">
+        <div><h3>Productos</h3><ul class="items">${o.items.map(i => `<li><span>${esc(i.name)} · ${esc(i.color)} · ${esc(i.size)} × ${i.qty}</span><span>${fmt(i.subtotal)}</span></li>`).join("")}</ul>
+          <div class="tot"><span>Total (${esc(o.payment.label)})</span><span>${fmt(o.totals.total)}</span></div></div>
+        <div><h3>Cliente</h3><p><b>${esc(c.nombre)}</b></p><p>${esc(c.tel)} · <a href="mailto:${esc(c.mail)}">${esc(c.mail)}</a></p>
+          <h3 style="margin-top:10px">Entrega — ${esc(o.delivery.label)}</h3><p>${esc(c.dir)}, ${esc(c.loc)}, ${esc(c.prov)} (CP ${esc(c.cp)})</p></div>
+      </div>
+      ${canceled ? `<div class="o-foot"><span class="note" style="margin:0">Pedido cancelado: el stock fue devuelto.</span></div>` : `<div class="o-foot">
+        <label class="vh" style="position:absolute;left:-9999px" for="s-${esc(o.id)}">Estado</label>
+        <select id="s-${esc(o.id)}">${STATUSES.map(s => `<option value="${s}" ${s===(cancelAsk===o.id?"cancelado":o.status)?"selected":""}>${STATUS_LABEL[s]}</option>`).join("")}</select>
+        <button class="btn ${cancelAsk===o.id?"danger":""}" type="button" data-status>${cancelAsk===o.id ? "Confirmar cancelación (devuelve stock)" : "Actualizar estado"}</button>
+        ${cancelAsk===o.id ? `<button class="btn ghost" type="button" data-nocancel>No cancelar</button>` : ""}
+      </div>`}
+    </article>`; }).join("") : `<div class="empty">No hay pedidos en esta vista.</div>`);
+}
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "tabStock" || b.id === "tabOrders") {
+    const st = b.id === "tabStock"; $("#tabStock").setAttribute("aria-selected", st); $("#tabOrders").setAttribute("aria-selected", !st);
+    $("#viewStock").hidden = !st; $("#viewOrders").hidden = st; return;
+  }
+  if (b.id === "refresh") { try { await load(); toast("Actualizado"); } catch(err){ toast(err.message); } return; }
+  if (b.id === "logout") return logout();
+  if (b.dataset.f) { filter = b.dataset.f; return renderOrders(); }
+  const row = b.closest(".row");
+  if (row && b.hasAttribute("data-save")) { const v = row.querySelector("input").value.trim(); return saveQty(row.dataset.key, v === "" ? null : Number(v)); }
+  if (row && b.hasAttribute("data-zero")) return saveQty(row.dataset.key, 0);
+  const ord = b.closest(".order");
+  if (ord && b.hasAttribute("data-nocancel")) { cancelAsk = null; return renderOrders(); }
+  if (ord && b.hasAttribute("data-status")) {
+    const id = ord.dataset.id, status = ord.querySelector("select").value;
+    if (status === "cancelado" && cancelAsk !== id) { cancelAsk = id; return renderOrders(); }
+    try { await api("order-status", { method: "POST", body: JSON.stringify({ id, status }) }); cancelAsk = null; toast("Pedido actualizado"); await load(); }
+    catch(err){ toast(err.message); if (err.status === 401) logout(); }
+  }
+});
+$("#login").addEventListener("submit", async e => {
+  e.preventDefault(); pw = $("#pw").value; $("#loginErr").textContent = "";
+  try { await load(); try { sessionStorage.setItem("ww-admin", pw); } catch(x){} }
+  catch(err){ $("#loginErr").textContent = err.status === 401 ? "Contraseña incorrecta." : (err.message || "No se pudo ingresar."); }
+});
+function logout(){ pw = ""; try { sessionStorage.removeItem("ww-admin"); } catch(e){} $("#app").hidden = true; $("#hdrBtns").hidden = true; $("#login").hidden = false; $("#pw").value = ""; }
+if (pw) load().catch(() => logout());
+</script>
+</body>
+</html>

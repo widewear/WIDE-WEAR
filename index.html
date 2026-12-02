@@ -230,8 +230,18 @@ section.block{padding-block:clamp(36px,6vw,72px)}
 .crumb a{text-decoration:none;color:var(--muted)}
 .pdp{display:grid;gap:26px;grid-template-columns:minmax(0,1fr);padding-bottom:96px}
 @media (min-width:900px){.pdp{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:56px;align-items:start;padding-bottom:70px}.pdp-info{position:sticky;top:96px}}
-.gallery{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
-.gallery .ph:first-child{grid-column:1/-1}
+.gallery{display:flex;flex-direction:column;gap:10px;min-width:0}
+.gallery-main{position:relative;aspect-ratio:4/5;background:var(--ph);overflow:hidden}
+.gallery-main img{width:100%;height:100%;object-fit:cover}
+.gallery-arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:42px;height:42px;border:1px solid rgba(255,255,255,.75);background:rgba(12,12,12,.62);color:#fff;display:grid;place-items:center;font-size:1.6rem;line-height:1}
+.gallery-arrow:hover{background:#0C0C0C}
+.gallery-arrow.prev{left:10px}.gallery-arrow.next{right:10px}
+.gallery-count{position:absolute;right:12px;bottom:12px;background:rgba(12,12,12,.72);color:#fff;padding:5px 9px;font-size:.68rem;font-weight:700;letter-spacing:.1em}
+.gallery-thumbs{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.gallery-thumb{width:68px;height:84px;flex:0 0 68px;padding:0;border:1px solid var(--line-soft);background:var(--ph);opacity:.68}
+.gallery-thumb img{width:100%;height:100%;object-fit:cover}
+.gallery-thumb[aria-current="true"]{border:2px solid var(--fg);opacity:1}
+.gallery-empty{aspect-ratio:4/5;background:var(--ph);display:grid;place-items:center;color:var(--muted);font-size:.7rem;letter-spacing:.12em;text-transform:uppercase}
 .pdp-info{display:flex;flex-direction:column;gap:20px;min-width:0}
 .pdp-info h1{font-family:var(--display);font-size:clamp(2.4rem,7vw,3.4rem);line-height:.88;letter-spacing:.02em}
 .opt-label{display:flex;justify-content:space-between;font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;margin-bottom:10px}
@@ -586,7 +596,7 @@ const star = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const STORE_KEY = "widewear.cart.v1";
 const SIZE_ORDER = ["XS","S","M","L","XL","XXL"];
 
-const state = { cart: [], pay: CONFIG.defaultPayment, delivery: CONFIG.deliveryMethods[0].id, sel: {}, shop: {color:"", size:"", stock:false}, lastOrder: null, lastFocus: null };
+const state = { galleryIndex: 0, cart: [], pay: CONFIG.defaultPayment, delivery: CONFIG.deliveryMethods[0].id, sel: {}, shop: {color:"", size:"", stock:false}, lastOrder: null, lastFocus: null };
 
 /* ---- catálogo (catalog.json) y stock (/api/stock) ---- */
 async function loadCatalog(){
@@ -596,9 +606,44 @@ async function loadCatalog(){
   Object.assign(CONFIG.pricing, c.pricing);
   CONFIG.promo.active = c.promoActive !== false;
   CONFIG.products.splice(0, CONFIG.products.length, ...c.products.map(p => ({
-    ...p, description: p.description || "", photos: p.photos || [],
+    ...p, description: p.description || "", photos: p.photos || [], galleryPhotos: [],
     colors: p.colors.map(col => ({ ...col, sizes: col.sizes.map(s => ({ size: s, available: true })) }))
   })));
+  await loadProductPhotos();
+}
+
+const SUPABASE_URL = "https://iyqmjutnllnffcvxamgq.supabase.co";
+const SUPABASE_PUBLIC_KEY = "sb_publishable_5h0iK48_2eFfPn56NvdyEg_rSOBZ2xm";
+const IMAGE_EXTENSIONS = /\.(avif|gif|jpe?g|png|webp)$/i;
+function storagePublicUrl(slug, name){
+  const path = [slug, name].map(part => encodeURIComponent(part)).join("/");
+  return `${SUPABASE_URL}/storage/v1/object/public/product-photos/${path}`;
+}
+async function loadProductPhotos(){
+  await Promise.all(CONFIG.products.map(async p => {
+    try {
+      const response = await fetch(`${SUPABASE_URL}/storage/v1/object/list/product-photos`, {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLIC_KEY },
+        body: JSON.stringify({ prefix: p.slug, limit: 1000, offset: 0, sortBy: { column: "name", order: "asc" } })
+      });
+      if (!response.ok) throw new Error(`Storage ${response.status}`);
+      const files = await response.json();
+      p.galleryPhotos = (Array.isArray(files) ? files : [])
+        .filter(file => file && file.name && (IMAGE_EXTENSIONS.test(file.name) || /^image\//i.test(file.metadata?.mimetype || "")))
+        .sort((a,b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" }))
+        .map(file => storagePublicUrl(p.slug, file.name));
+    } catch (error) {
+      console.warn(`No se pudieron listar las fotos de ${p.slug}:`, error);
+      p.galleryPhotos = [];
+    }
+    // Compatibilidad con la estructura anterior y con las URLs definidas en catalog.json.
+    if (!p.galleryPhotos.length) {
+      const legacy = storagePublicUrl(p.slug, "foto");
+      p.galleryPhotos = [legacy, ...(p.photos || [])].filter(Boolean);
+    }
+  }));
 }
 
 async function loadStock(){
@@ -688,20 +733,40 @@ function totals(){
 
 /* ---- fotos / espacios preparados ---- */
 
+function productPhotos(p){
+  const photos = p && Array.isArray(p.galleryPhotos) ? p.galleryPhotos : [];
+  if (photos.length) return photos;
+  const fallback = p && Array.isArray(p.photos) ? p.photos : [];
+  return fallback.length ? fallback : (p && p.slug ? [storagePublicUrl(p.slug, "foto")] : []);
+}
 function photo(p, i=0, label){
-  const slug = p && p.slug;
-
-  const supabasePhoto = slug
-    ? `https://iyqmjutnllnffcvxamgq.supabase.co/storage/v1/object/public/product-photos/${encodeURIComponent(slug)}/foto`
-    : null;
-
-  const src = supabasePhoto || (p && p.photos && p.photos[i]);
-
+  const photos = productPhotos(p);
+  const src = photos[i] || photos[0];
   if (src) {
     return `<div class="ph"><img class="ph-img" src="${esc(src)}" alt="${esc(p.name)}" loading="lazy"></div>`;
   }
-
   return `<div class="ph" role="img" aria-label="Espacio para foto de ${esc(label || (p ? p.name : "campaña"))}"><img class="wm" src="assets/isotipo.png" alt=""><div class="cap"><span>${esc(label || (p ? p.name : "Campaña"))}</span><span>Foto próximamente</span></div></div>`;
+}
+function galleryHTML(p){
+  const photos = productPhotos(p);
+  if (!photos.length) return `<div class="gallery-empty">Fotos próximamente</div>`;
+  return `<div class="gallery-main" id="productGallery" data-gallery-count="${photos.length}">
+    <img id="galleryImage" src="${esc(photos[0])}" alt="${esc(p.name)} — foto 1" fetchpriority="high">
+    ${photos.length > 1 ? `<button class="gallery-arrow prev" type="button" data-gallery-prev aria-label="Foto anterior">‹</button><button class="gallery-arrow next" type="button" data-gallery-next aria-label="Foto siguiente">›</button><span class="gallery-count" id="galleryCount">1 / ${photos.length}</span>` : ""}
+  </div>
+  ${photos.length > 1 ? `<div class="gallery-thumbs" aria-label="Elegir foto">${photos.map((src,i) => `<button class="gallery-thumb" type="button" data-gallery-index="${i}" aria-label="Ver foto ${i+1}" aria-current="${i===0}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}`;
+}
+function setGalleryIndex(index){
+  const p = product(state.sel.slug), photos = productPhotos(p);
+  if (!photos.length) return;
+  const next = (index + photos.length) % photos.length;
+  state.galleryIndex = next;
+  const img = $("#galleryImage");
+  if (img) { img.src = photos[next]; img.alt = `${p.name} — foto ${next+1}`; }
+  const count = $("#galleryCount"); if (count) count.textContent = `${next+1} / ${photos.length}`;
+  $$("[data-gallery-index]").forEach(b => b.setAttribute("aria-current", String(+b.dataset.galleryIndex === next)));
+  const active = $(`[data-gallery-index="${next}"]`);
+  if (active) active.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"});
 }
 
 /* ---- bloques de precio ---- */
@@ -829,12 +894,12 @@ function viewProduct(slug){
   const p = product(slug);
   if (!p) return viewNotFound();
   if (state.sel.slug !== slug) {
+    state.galleryIndex = 0;
     const firstColor = p.colors.find(c => c.sizes.some(s => s.available)) || p.colors[0];
     state.sel = { slug, color: firstColor.name, size: "", qty: 1 };
     const av = firstColor.sizes.filter(s => s.available); if (av.length === 1) state.sel.size = av[0].size;
   }
-  const slots = (p.photos && p.photos.length) ? p.photos.length : 3;
-  const gallery = Array.from({length: slots}, (_, i) => photo(p, i, `${p.name} — foto ${i+1}`)).join("");
+  const gallery = galleryHTML(p);
   return `<div class="view"><div class="wrap">
     <div class="crumb"><a href="#inicio">Inicio</a><span>/</span><a href="#shop">Shop</a><span>/</span><span>${esc(p.name)}</span></div>
     <div class="pdp">
@@ -1140,6 +1205,9 @@ document.addEventListener("click", e => {
   if (t.id === "cartBtn") { renderCart(); return openDrawer($("#cart"), "#cartClose"); }
   if (t.id === "searchBtn") { openDrawer($("#search"), "#sInput"); $("#sInput").value = ""; $("#sRes").innerHTML = ""; return; }
   if (t.id === "skip") return $("#main").focus();
+  if (t.hasAttribute("data-gallery-prev")) return setGalleryIndex((state.galleryIndex || 0) - 1);
+  if (t.hasAttribute("data-gallery-next")) return setGalleryIndex((state.galleryIndex || 0) + 1);
+  if (t.dataset.galleryIndex !== undefined) return setGalleryIndex(+t.dataset.galleryIndex);
   if (t.dataset.qadd) { const [slug, color, size] = t.dataset.qadd.split("|"); addToCart(slug, color, size, 1); renderCart(); return openDrawer($("#cart"), "#cartClose"); }
   if (t.dataset.inc) { const i = +t.dataset.inc; return setQty(i, state.cart[i].qty + 1); }
   if (t.dataset.dec) { const i = +t.dataset.dec; return setQty(i, state.cart[i].qty - 1); }
@@ -1175,7 +1243,13 @@ document.addEventListener("change", e => {
   if (e.target.name === "pay") { state.pay = e.target.value; saveCart(); renderCart(); $("#coSum").innerHTML = sumHTML(); }
   if (e.target.name === "delivery") { state.delivery = e.target.value; saveCart(); $("#coSum").innerHTML = sumHTML(); }
 });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeAll(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeAll();
+  if (route().startsWith("producto-") && $("#productGallery")) {
+    if (e.key === "ArrowLeft") setGalleryIndex((state.galleryIndex || 0) - 1);
+    if (e.key === "ArrowRight") setGalleryIndex((state.galleryIndex || 0) + 1);
+  }
+});
 document.addEventListener("submit", async e => {
   if (e.target.id !== "coForm") return;
   e.preventDefault();

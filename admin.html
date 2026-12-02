@@ -85,12 +85,24 @@ select{min-height:40px;padding:0 10px;border:1.5px solid var(--line);background:
 </div></header>
 
 <main class="wrap">
-  <form class="login" id="login">
-    <h1>Ingresar</h1>
-    <div><label for="pw">Contraseña de administrador</label><input id="pw" type="password" autocomplete="current-password" required></div>
-    <div class="err" id="loginErr" role="alert"></div>
-    <button class="btn" type="submit">Entrar</button>
-  </form>
+
+<form class="login" id="login">
+  <h1>Ingresar</h1>
+
+  <div>
+    <label for="email">Correo electrónico</label>
+    <input id="email" type="email" autocomplete="username" required>
+  </div>
+
+  <div>
+    <label for="pw">Contraseña de administrador</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+  </div>
+
+  <div class="err" id="loginErr" role="alert"></div>
+
+  <button class="btn" type="submit">Entrar</button>
+</form>
 
   <section id="app" hidden>
     <div class="sum" id="sum"></div>
@@ -110,19 +122,62 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const fmt = n => "$" + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 const STATUSES = ["pendiente","confirmado","pagado","entregado","cancelado"];
 const STATUS_LABEL = { pendiente:"Pendiente", confirmado:"Confirmado", pagado:"Pagado", entregado:"Entregado", cancelado:"Cancelado" };
-let pw = ""; try { pw = sessionStorage.getItem("ww-admin") || ""; } catch(e){}
-let data = { variants: [], orders: [] }, filter = "todos", cancelAsk = null;
 
-function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2400); }
-async function api(path, opts = {}){
-  const r = await fetch("/api/admin/" + path, { ...opts, headers: { "content-type": "application/json", "x-admin-password": pw } });
+const SUPABASE_URL = "https://iyqmjutnllnffcvxamgq.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_5h0iK48_2eFfPn56NvdyEg_rSOBZ2xm";
+
+const supabase = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_ANON_KEY
+);
+
+let session = null;
+let data = { variants: [], orders: [] };
+let filter = "todos", cancelAsk = null;
+
+function toast(m) {
+  const t = $("#toast");
+  t.textContent = m;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 2400);
+}
+
+async function api(path, opts = {}) {
+  const { data: result } = await supabase.auth.getSession();
+  session = result.session;
+
+  if (!session) throw new Error("Sesión no iniciada.");
+
+  const r = await fetch(
+    `${SUPABASE_URL}/functions/v1/rapid-handler/admin/${path}`,
+    {
+      ...opts,
+      headers: {
+        "content-type": "application/json",
+        "Authorization": `Bearer ${session.access_token}`,
+        "apikey": SUPABASE_ANON_KEY,
+        ...(opts.headers || {})
+      }
+    }
+  );
+
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(d.error || "Error"); e.status = r.status; throw e; }
+
+  if (!r.ok) {
+    const e = new Error(d.error || "Error");
+    e.status = r.status;
+    throw e;
+  }
+
   return d;
 }
-async function load(){
+
+async function load() {
   data = await api("data");
-  $("#login").hidden = true; $("#app").hidden = false; $("#hdrBtns").hidden = false;
+  $("#login").hidden = true;
+  $("#app").hidden = false;
+  $("#hdrBtns").hidden = false;
   render();
 }
 
@@ -198,13 +253,39 @@ document.addEventListener("click", async e => {
     catch(err){ toast(err.message); if (err.status === 401) logout(); }
   }
 });
+
 $("#login").addEventListener("submit", async e => {
-  e.preventDefault(); pw = $("#pw").value; $("#loginErr").textContent = "";
-  try { await load(); try { sessionStorage.setItem("ww-admin", pw); } catch(x){} }
-  catch(err){ $("#loginErr").textContent = err.status === 401 ? "Contraseña incorrecta." : (err.message || "No se pudo ingresar."); }
+  e.preventDefault();
+
+  $("#loginErr").textContent = "";
+
+  const email = $("#email").value.trim();
+  const password = $("#pw").value;
+
+  try {
+    const { data: result, error } =
+      await supabase.auth.signInWithPassword({
+        email,
+        password
+      });
+
+    if (error) throw error;
+
+    session = result.session;
+    await load();
+
+  } catch (err) {
+    $("#loginErr").textContent =
+      err.message || "No se pudo ingresar.";
+  }
 });
-function logout(){ pw = ""; try { sessionStorage.removeItem("ww-admin"); } catch(e){} $("#app").hidden = true; $("#hdrBtns").hidden = true; $("#login").hidden = false; $("#pw").value = ""; }
-if (pw) load().catch(() => logout());
-</script>
-</body>
-</html>
+
+async function logout() {
+  await supabase.auth.signOut();
+  session = null;
+
+  $("#app").hidden = true;
+  $("#hdrBtns").hidden = true;
+  $("#login").hidden = false;
+  $("#pw").value = "";
+}

@@ -740,9 +740,14 @@ function productPhotos(p){
   return fallback.length ? fallback : (p && p.slug ? [storagePublicUrl(p.slug, "foto")] : []);
 }
 
+
 function photo(p, i=0, label){
-  return `<div class="ph" role="img">
+  return `<div class="ph" role="img" aria-label="Foto próximamente">
     <img class="wm" src="assets/isotipo.png" alt="">
+    <div class="cap">
+      <span>${esc(label || (p ? p.name : "Campaña"))}</span>
+      <span>Foto próximamente</span>
+    </div>
   </div>`;
 }
 function galleryHTML(p){

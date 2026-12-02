@@ -499,41 +499,81 @@ const CONFIG = {
    Cada una necesita lo indicado y un pequeño backend propio
    (las claves privadas nunca deben estar en el navegador).
    ===================================================================== */
+
 const INTEGRATIONS = {
   mercadopago: {
     enabled: false,
-    // Necesita: cuenta vendedor de Mercado Pago, Public Key, Access Token (sólo en el servidor)
-    // y un endpoint propio que cree la preferencia de pago con los ítems y devuelva el link de pago.
-    publicKey: "", createPreferenceEndpoint: ""
+    publicKey: "",
+    createPreferenceEndpoint: ""
   },
+
   transferencia: {
     enabled: false,
-    // Necesita: titular, CUIT/CUIL, CBU o CVU, alias y banco, para mostrarlos al cliente.
-    holder: "", taxId: "", cbu: "", alias: "", bank: ""
+    holder: "",
+    taxId: "",
+    cbu: "",
+    alias: "",
+    bank: ""
   },
+
   efectivo: {
     enabled: false,
-    // Necesita: definir dónde y cuándo se abona (retiro, contraentrega) y mostrarlo al cliente.
     instructions: ""
   },
+
   envios: {
     enabled: false,
-    // Necesita: elegir servicio (Correo Argentino, Andreani, Envíopack, etc.), credenciales/API key
-    // de la cuenta empresa, código postal de origen y tarifario para cotizar por código postal.
-    provider: "", apiKey: "", originPostalCode: ""
+    provider: "",
+    apiKey: "",
+    originPostalCode: ""
   },
-  /* Registra el pedido en el servidor (/api/order): recalcula precios, descuenta stock y lo guarda para el panel /admin.html.
-     Devuelve: {status:"saved", order} | {status:"rejected", message} | {status:"unavailable"} (sin servidor). */
-  async processOrder(payload){
+
+  async processOrder(payload) {
     try {
-      const r = await fetch("/api/order", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
-      if (r.ok) { const d = await r.json(); return d.order ? { status: "saved", order: d.order } : { status: "unavailable" }; }
-      if (r.status === 400 || r.status === 409) { const d = await r.json().catch(() => ({})); return { status: "rejected", message: d.error || "No pudimos tomar el pedido." }; }
-      return { status: "unavailable" };
-    } catch (e) { return { status: "unavailable" }; }
+      const r = await fetch(
+        "https://iyqmjutnllnffcvxamgq.supabase.co/functions/v1/rapid-handler/order",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": "sb_publishable_5h0iK48_2eFfPn56NvdyEg_rSOBZ2xm"
+          },
+          body: JSON.stringify(payload)
+        }
+      );
+
+      const d = await r.json().catch(() => ({}));
+
+      if (r.ok && d.ok && d.order) {
+        return {
+          status: "saved",
+          order: d.order
+        };
+      }
+
+      if (r.status === 400 || r.status === 409) {
+        return {
+          status: "rejected",
+          message: d.error || "No pudimos registrar el pedido."
+        };
+      }
+
+      console.error("Error registrando pedido:", r.status, d);
+
+      return {
+        status: "unavailable",
+        message: d.error || "Error de conexión con el servidor."
+      };
+
+    } catch (e) {
+      console.error("Error de conexión:", e);
+
+      return {
+        status: "unavailable"
+      };
+    }
   }
 };
-
 /* =====================================================================
    LÓGICA
    ===================================================================== */

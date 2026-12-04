@@ -972,7 +972,7 @@ function viewProduct(slug){
         </div>
         <div>
           ${p.description ? `<details class="acc" open><summary>Descripción</summary><div class="body">${text(p.description)}</div></details>` : ""}
-          ${sizeGuideHTML()}
+          ${sizeGuideHTML(p)}
           <details class="acc"><summary>Información de compra</summary><div class="body">
             ${[["Medios de pago","pagos"],["Envíos","envios"],["Cambios","cambios"],["Devoluciones","devoluciones"]].filter(([,k]) => CONFIG.info[k].text).map(([t,k]) => `<p style="margin-bottom:8px"><b>${t}:</b> ${text(CONFIG.info[k].text)}</p>`).join("") || `<p>Escribinos por WhatsApp o Instagram y te contamos.</p>`}
           </div></details>
@@ -984,8 +984,9 @@ function viewProduct(slug){
 }
 /* Texto cargado desde el panel: se escapa y se respetan los saltos de línea. */
 const text = t => esc(t).replace(/\n/g, "<br>");
-function sizeGuideHTML(){
-  const g = CONFIG.sizeGuide;
+/* Guía de talles: la del modelo si tiene una propia; si no, la general. */
+function sizeGuideHTML(p){
+  const g = p.sizeGuide || CONFIG.sizeGuide;
   if (!g || !g.columns.length || !g.rows.length) return "";
   return `<details class="acc"><summary>Guía de talles</summary><div class="body">
     <table class="pt sg"><thead><tr>${g.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>

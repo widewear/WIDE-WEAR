@@ -10,7 +10,7 @@
      POST admin/stock          fija la cantidad de una variante
      POST admin/order-status   cambia el estado de un pedido (cancelar repone stock)
      POST admin/model          crea un modelo
-     POST admin/model-update   precio, descripción y visibilidad de un modelo
+     POST admin/model-update   precio, descripción, guía de talles y visibilidad de un modelo
      POST admin/color          agrega un color a un modelo
      POST admin/settings       precios, promoción, textos y guía de talles
      POST admin/purchase       registra una compra de mercadería
@@ -95,15 +95,27 @@ async function loadSettings() {
 
 /* ---------- catálogo ---------- */
 
+type SizeGuide = { note: string; columns: string[]; rows: string[][] };
+
+/** Deja una guía de talles en su forma válida: hasta 8 columnas y 20 filas de texto corto. */
+function cleanSizeGuide(g: any): SizeGuide {
+  const columns = (Array.isArray(g?.columns) ? g.columns : []).slice(0, 8).map((x: unknown) => str(x, 40));
+  const rows = (Array.isArray(g?.rows) ? g.rows : []).slice(0, 20)
+    .map((r: unknown) => (Array.isArray(r) ? r : []).slice(0, columns.length).map((x: unknown) => str(x, 40)));
+  return { note: str(g?.note, 500), columns, rows };
+}
+const hasSizeGuide = (g: SizeGuide | null) => !!g && g.columns.length > 0 && g.rows.length > 0;
+
 type Variant = { id: string; color: string; hex: string; size: string; qty: number; active: boolean };
 type Product = {
   id: string; sku: string; slug: string; name: string; description: string; price: number; active: boolean;
   n: string; variants: Variant[];
+  sizeGuide: SizeGuide | null;                       // propia del modelo; si no tiene, la tienda usa la general
 };
 
 async function loadProducts(includeInactive = false): Promise<Product[]> {
   let query = db.from("products")
-    .select("id,sku,slug,name,description,price,active,sort_order,product_variants(id,active,colors(name,hex_code),sizes(name),inventory(quantity))")
+    .select("id,sku,slug,name,description,price,active,sort_order,size_guide,product_variants(id,active,colors(name,hex_code),sizes(name),inventory(quantity))")
     .order("sort_order");
   if (!includeInactive) query = query.eq("active", true);
   const { data, error } = await query;
@@ -112,6 +124,7 @@ async function loadProducts(includeInactive = false): Promise<Product[]> {
   return (data || []).filter((p: any) => p.slug).map((p: any, i: number) => ({
     id: p.id, sku: p.sku, slug: p.slug, name: p.name, description: p.description || "", price: p.price, active: p.active,
     n: String(i + 1).padStart(2, "0"),
+    sizeGuide: p.size_guide ? cleanSizeGuide(p.size_guide) : null,
     variants: (p.product_variants || []).map((v: any) => {
       const c = one(v.colors), s = one(v.sizes), inv = one(v.inventory);
       return { id: v.id, color: c?.name || "", hex: c?.hex_code || "#777777", size: s?.name || "", qty: Number(inv?.quantity ?? 0), active: !!v.active };
@@ -142,6 +155,7 @@ async function photosOf(slug: string): Promise<string[]> {
 function publicProduct(p: Product, photos: string[]) {
   return {
     slug: p.slug, n: p.n, name: p.name, description: p.description, price: p.price, photos,
+    sizeGuide: hasSizeGuide(p.sizeGuide) ? p.sizeGuide : null,
     colors: colorsOf(p).map((c) => ({
       ...c,
       sizes: SIZES.map((size) => ({ size, available: (variantOf(p, c.name, size)?.qty ?? 0) > 0 })),
@@ -290,7 +304,7 @@ async function adminData() {
 
   return json({
     variants, orders,
-    products: products.map((p) => ({ slug: p.slug, name: p.name, price: p.price, description: p.description, active: p.active, colors: colorsOf(p) })),
+    products: products.map((p) => ({ slug: p.slug, name: p.name, price: p.price, description: p.description, active: p.active, colors: colorsOf(p), sizeGuide: p.sizeGuide })),
     settings,
   });
 }
@@ -359,6 +373,10 @@ async function adminUpdateModel(req: Request) {
   }
   if (b.description !== undefined) patch.description = str(b.description, 1000);
   if (b.active !== undefined) patch.active = b.active === true;
+  if (b.sizeGuide !== undefined) {
+    const guide = cleanSizeGuide(b.sizeGuide);
+    patch.size_guide = hasSizeGuide(guide) || guide.note ? guide : null;      // vacía: vuelve a usar la general
+  }
   if (!Object.keys(patch).length) throw fail(400, "No hay cambios para guardar.");
 
   const { data, error } = await db.from("products").update(patch).eq("slug", slug).select("slug");
@@ -420,11 +438,7 @@ async function adminSaveSettings(req: Request) {
   }
 
   if (b.sizeGuide !== undefined) {
-    const g = b.sizeGuide || {};
-    const columns = (Array.isArray(g.columns) ? g.columns : []).slice(0, 8).map((x: unknown) => str(x, 40));
-    const table = (Array.isArray(g.rows) ? g.rows : []).slice(0, 20)
-      .map((r: unknown) => (Array.isArray(r) ? r : []).slice(0, columns.length).map((x: unknown) => str(x, 40)));
-    rows.push({ key: "size_guide", value: { note: str(g.note, 500), columns, rows: table }, updated_at: now });
+    rows.push({ key: "size_guide", value: cleanSizeGuide(b.sizeGuide), updated_at: now });
   }
 
   if (!rows.length) throw fail(400, "No hay cambios para guardar.");

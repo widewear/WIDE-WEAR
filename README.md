@@ -22,9 +22,9 @@ El pedido se registra en `ww-api/order`, que recalcula los precios y descuenta e
 
 ## Qué se edita desde el panel
 
-- **Modelos y stock:** alta de modelos, precio, descripción, colores, fotos, stock por talle, ocultar un modelo.
+- **Modelos y stock:** alta de modelos, precio, descripción, guía de talles propia, colores, fotos, stock por talle, ocultar un modelo.
 - **Pedidos:** estado de cada pedido. Cancelar devuelve el stock.
-- **Contenido:** promoción y descuento, barra superior, notas de entrega, textos de envíos, pagos, cambios y devoluciones, correo, datos de transferencia, foto de portada y guía de talles.
+- **Contenido:** promoción y descuento, barra superior, notas de entrega, textos de envíos, pagos, cambios y devoluciones, correo, datos de transferencia, foto de portada y guía de talles general.
 
 Los textos de marca (portada, «Nosotros», redes) están en el objeto `CONFIG` de `index.html`.
 

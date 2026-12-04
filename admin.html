@@ -418,6 +418,10 @@ input[type=color] {width:64px;height:46px;padding:2px;border:1.5px solid var(--l
 .colors span {display:inline-flex;align-items:center;gap:6px}
 .colors i {width:16px;height:16px;border-radius:50%;border:1px solid var(--line);display:inline-block}
 .note.pad {padding:12px 14px;margin:0}
+details.sub {border:1px solid var(--soft);padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+details.sub[open] > summary {margin-bottom:10px}
+details.sub > summary {cursor:pointer;font-size:.64rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+details.sub > div {margin-top:10px}
 
 .photos {padding:14px;border-bottom:1px solid var(--soft);display:flex;flex-direction:column;gap:10px}
 .photos > label:first-child {margin:0}
@@ -650,6 +654,12 @@ function productHTML(p, soldBy) {
         <div><label>Colores</label><p class="colors">${p.colors.map(c => `<span><i style="background:${esc(c.hex)}"></i>${esc(c.name)}</span>`).join("") || "Sin colores"}</p></div>
       </div>
       <div><label for="de-${esc(p.slug)}">Descripción</label><textarea id="de-${esc(p.slug)}" name="description" maxlength="1000" rows="3">${esc(p.description)}</textarea></div>
+      <details class="sub"${p.sizeGuide ? " open" : ""}><summary>Guía de talles de este modelo${p.sizeGuide ? "" : " (usa la general)"}</summary>
+        <p class="note">Una fila por línea, celdas separadas por <b>|</b>; la primera línea son los títulos. Vacía, el modelo muestra la guía general de Contenido.</p>
+        <div><label for="sg-${esc(p.slug)}">Tabla</label><textarea id="sg-${esc(p.slug)}" name="guide" rows="5" class="mono">${esc(p.sizeGuide ? guideToText(p.sizeGuide) : "")}</textarea></div>
+        <div><label for="sn-${esc(p.slug)}">Aclaración debajo de la tabla</label><input id="sn-${esc(p.slug)}" name="guideNote" type="text" maxlength="500" value="${esc(p.sizeGuide?.note || "")}"></div>
+      </details>
+      <div class="err" role="alert"></div>
       <div class="acts">
         <button class="btn" type="submit">Guardar modelo</button>
         <button class="btn ghost" type="button" data-toggle>${p.active ? "Ocultar de la tienda" : "Mostrar en la tienda"}</button>
@@ -789,6 +799,11 @@ function textToGuide(text, note) {
   return { note, columns: lines[0] || [], rows: lines.slice(1) };
 }
 
+function checkGuide(g) {
+  if (g.rows.some(r => r.length > g.columns.length)) throw new Error("Guía de talles: hay filas con más celdas que títulos.");
+  return g;
+}
+
 function renderContent() {
   const { pricing, content: c, sizeGuide: g } = data.settings;
   $("#viewContent").innerHTML = `<form id="contentForm" class="form wide">
@@ -831,8 +846,8 @@ function renderContent() {
       </div>
     </fieldset>
 
-    <fieldset><legend>Guía de talles</legend>
-      <p class="note">Una fila por línea, con las celdas separadas por <b>|</b>. La primera línea son los títulos. Ejemplo:<br>Talle | Ancho | Largo<br>M | 60 cm | 72 cm</p>
+    <fieldset><legend>Guía de talles general</legend>
+      <p class="note">Se muestra en los modelos que no tienen una guía propia (se carga en la ficha de cada modelo). Una fila por línea, con las celdas separadas por <b>|</b>. La primera línea son los títulos. Ejemplo:<br>Talle | Ancho | Largo<br>M | 60 cm | 72 cm</p>
       <div><label for="c-guide">Tabla</label><textarea id="c-guide" name="guide" rows="7" class="mono">${esc(guideToText(g))}</textarea></div>
       <div><label for="c-gnote">Aclaración debajo de la tabla</label><input id="c-gnote" name="guideNote" type="text" maxlength="500" value="${esc(g.note)}"></div>
     </fieldset>
@@ -852,10 +867,8 @@ async function saveContent(form) {
       email: get("email"), transferAlias: get("transferAlias"), transferTitular: get("transferTitular"),
       info: Object.fromEntries(INFO_FIELDS.map(([k]) => [k, get("info-" + k)]))
     },
-    sizeGuide: textToGuide(String(f.get("guide") ?? ""), get("guideNote"))
+    sizeGuide: checkGuide(textToGuide(String(f.get("guide") ?? ""), get("guideNote")))
   };
-  const g = payload.sizeGuide;
-  if (g.rows.some(r => r.length > g.columns.length)) throw new Error("Guía de talles: hay filas con más celdas que títulos.");
   const saved = await api("settings", payload);
   data.settings = saved.settings;
   contentDirty = false;
@@ -958,7 +971,11 @@ document.addEventListener("submit", async e => {
     };
     ok = "Modelo creado";
   } else if (f.hasAttribute("data-model")) {
-    action = async () => { await api("model-update", { slug, price: Number(d.get("price")), description: d.get("description") }); await load(); };
+    action = async () => {
+      const sizeGuide = checkGuide(textToGuide(String(d.get("guide") ?? ""), String(d.get("guideNote") ?? "").trim()));
+      await api("model-update", { slug, price: Number(d.get("price")), description: d.get("description"), sizeGuide });
+      await load();
+    };
     ok = "Modelo guardado";
   } else if (f.hasAttribute("data-color")) {
     action = async () => { await api("color", { slug, color: String(d.get("color")).trim(), hex: d.get("hex") }); await load(); };

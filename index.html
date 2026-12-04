@@ -402,6 +402,33 @@ pre.order{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,M
 #toast.show{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media (max-width:360px){.bar .ib{width:34px}.bar{gap:4px}}
+  #promo {
+  background: #FF2020 !important;
+  overflow: hidden !important;
+  color: #fff !important;
+}
+
+#promo .promo-in {
+  display: flex !important;
+  width: max-content !important;
+  max-width: none !important;
+  white-space: nowrap !important;
+  animation: wideMarquee 25s linear infinite !important;
+}
+
+#promo .promo-in b {
+  flex-shrink: 0 !important;
+  padding: 0 25px;
+}
+
+@keyframes wideMarquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
 </style>
 
 </head>

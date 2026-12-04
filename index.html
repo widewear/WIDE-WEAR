@@ -882,7 +882,7 @@ function priceHTML(p, lg){
   return `<div class="price${lg?" lg":""}">
     <div class="row"><strong class="now" aria-label="Precio de lista">${fmt(listPrice(p))}</strong><span class="pct">+ ${P.promoPercent}% OFF</span></div>
     <div class="cash-price">${fmt(promoPrice(p))}</div>
-    <span class="off">Abonando con efectivo o transferencia</span>
+    
   </div>`;
 }
 function colorLine(p){ return p.colors.map(c => `<span style="display:inline-flex;align-items:center;gap:6px"><span class="sw" style="background:${esc(c.hex)}"></span>${esc(c.name)}</span>`).join(""); }

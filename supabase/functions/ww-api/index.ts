@@ -1,0 +1,490 @@
+/* WIDE WEAR — API de la tienda y del panel (Supabase Edge Function).
+
+   Público
+     GET  bootstrap            todo lo que la tienda necesita para arrancar, en un solo pedido
+     GET  catalog | stock      compatibilidad con la versión anterior de la tienda
+     POST order                registra un pedido: recalcula precios y descuenta stock
+
+   Administración (sesión de Supabase + fila en admin_users)
+     GET  admin/data           modelos, variantes con stock, pedidos y contenido
+     POST admin/stock          fija la cantidad de una variante
+     POST admin/order-status   cambia el estado de un pedido (cancelar repone stock)
+     POST admin/model          crea un modelo
+     POST admin/model-update   precio, descripción y visibilidad de un modelo
+     POST admin/color          agrega un color a un modelo
+     POST admin/settings       precios, promoción, textos y guía de talles
+     POST admin/purchase       registra una compra de mercadería
+     GET  admin/purchases      historial de compras
+
+   Precios, promoción y textos viven en la tabla site_settings; los modelos, en products. */
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+if (!SUPABASE_URL || !SERVICE_KEY) throw new Error("Faltan las variables de entorno de Supabase.");
+
+const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+
+const FUNCTION_NAMES = ["ww-api", "rapid-handler"];
+const PHOTO_BUCKET = "product-photos";
+const SIZES = ["S", "M", "L", "XL", "XXL"];
+const PAYMENTS: Record<string, string> = { debito: "Débito", credito: "Crédito", efectivo: "Efectivo", transferencia: "Transferencia" };
+const DELIVERIES: Record<string, string> = { retiro: "Retiro", envio: "Envío a domicilio" };
+const STATUSES = ["pendiente", "confirmado", "pagado", "entregado", "cancelado"];
+const IMAGE_EXT = /\.(avif|gif|jpe?g|png|webp)$/i;
+
+const DEFAULT_PRICING = { list: 39900, promoPercent: 15, promoMethods: ["efectivo", "transferencia"], maxPerLine: 10, promoActive: true };
+const DEFAULT_CONTENT = {
+  banner: "", promoSpecial: "", heroImage: "", envioGratis: false, retiroNote: "", envioNote: "",
+  email: "", transferAlias: "", transferTitular: "",
+  info: { envios: "", pagos: "", cambios: "", devoluciones: "" },
+};
+const DEFAULT_SIZE_GUIDE = { note: "", columns: [] as string[], rows: [] as string[][] };
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+
+/* ---------- respuestas y utilidades ---------- */
+
+/** Error con mensaje pensado para mostrarle a la persona. Cualquier otro error se responde como 500 genérico. */
+class HttpError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+const fail = (status: number, message: string) => new HttpError(status, message);
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+  });
+
+const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+const vkey = (slug: string, color: string, size: string) => `${slug}|${color}|${size}`;
+const one = (v: any) => (Array.isArray(v) ? v[0] : v);
+
+async function readJson(req: Request) {
+  try { return (await req.json()) ?? {}; }
+  catch { throw fail(400, "Pedido mal formado."); }
+}
+
+function orderId() {
+  const d = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(2, 10).replace(/-/g, "");   // fecha de Argentina
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const rnd = crypto.getRandomValues(new Uint8Array(4));
+  return `WW-${d}-${Array.from(rnd, (b) => abc[b % abc.length]).join("")}`;
+}
+
+/* ---------- configuración (site_settings) ---------- */
+
+async function loadSettings() {
+  const { data, error } = await db.from("site_settings").select("key,value");
+  if (error) throw error;
+  const by: Record<string, any> = {};
+  for (const row of data || []) by[row.key] = row.value;
+  const content = { ...DEFAULT_CONTENT, ...(by.content || {}) };
+  content.info = { ...DEFAULT_CONTENT.info, ...((by.content || {}).info || {}) };
+  return {
+    pricing: { ...DEFAULT_PRICING, ...(by.pricing || {}) },
+    content,
+    sizeGuide: { ...DEFAULT_SIZE_GUIDE, ...(by.size_guide || {}) },
+  };
+}
+
+/* ---------- catálogo ---------- */
+
+type Variant = { id: string; color: string; hex: string; size: string; qty: number; active: boolean };
+type Product = {
+  id: string; sku: string; slug: string; name: string; description: string; price: number; active: boolean;
+  n: string; variants: Variant[];
+};
+
+async function loadProducts(includeInactive = false): Promise<Product[]> {
+  let query = db.from("products")
+    .select("id,sku,slug,name,description,price,active,sort_order,product_variants(id,active,colors(name,hex_code),sizes(name),inventory(quantity))")
+    .order("sort_order");
+  if (!includeInactive) query = query.eq("active", true);
+  const { data, error } = await query;
+  if (error) throw error;
+
+  return (data || []).filter((p: any) => p.slug).map((p: any, i: number) => ({
+    id: p.id, sku: p.sku, slug: p.slug, name: p.name, description: p.description || "", price: p.price, active: p.active,
+    n: String(i + 1).padStart(2, "0"),
+    variants: (p.product_variants || []).map((v: any) => {
+      const c = one(v.colors), s = one(v.sizes), inv = one(v.inventory);
+      return { id: v.id, color: c?.name || "", hex: c?.hex_code || "#777777", size: s?.name || "", qty: Number(inv?.quantity ?? 0), active: !!v.active };
+    }).filter((v: Variant) => v.color && v.size),
+  }));
+}
+
+/** Colores de un modelo, en el orden en que aparecen sus variantes activas. */
+function colorsOf(p: Product) {
+  const colors = new Map<string, { name: string; hex: string }>();
+  for (const v of p.variants) if (v.active && !colors.has(v.color)) colors.set(v.color, { name: v.color, hex: v.hex });
+  return [...colors.values()];
+}
+const variantOf = (p: Product, color: string, size: string) =>
+  p.variants.find((v) => v.active && v.color === color && v.size === size);
+
+async function photosOf(slug: string): Promise<string[]> {
+  const { data, error } = await db.storage.from(PHOTO_BUCKET).list(slug, { limit: 200, sortBy: { column: "name", order: "asc" } });
+  if (error) { console.error("No se pudieron listar las fotos de", slug, error.message); return []; }
+  const rank = (name: string) => (/^AAfoto(\.[^.]+)?$/i.test(name) ? 0 : /^foto(\.[^.]+)?$/i.test(name) ? 1 : 2);
+  return (data || [])
+    .filter((f: any) => f?.name && (IMAGE_EXT.test(f.name) || /^image\//i.test(f.metadata?.mimetype || "")))
+    .sort((a: any, b: any) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" }))
+    .map((f: any) => `${SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${encodeURIComponent(slug)}/${encodeURIComponent(f.name)}`);
+}
+
+/** Forma pública de un modelo: todos los talles por color, con `available` según el stock. */
+function publicProduct(p: Product, photos: string[]) {
+  return {
+    slug: p.slug, n: p.n, name: p.name, description: p.description, price: p.price, photos,
+    colors: colorsOf(p).map((c) => ({
+      ...c,
+      sizes: SIZES.map((size) => ({ size, available: (variantOf(p, c.name, size)?.qty ?? 0) > 0 })),
+    })),
+  };
+}
+
+async function bootstrap() {
+  const [settings, products] = await Promise.all([loadSettings(), loadProducts()]);
+  const visible = products.filter((p) => colorsOf(p).length);
+  const photos = await Promise.all(visible.map((p) => photosOf(p.slug)));
+  return json({
+    pricing: settings.pricing,
+    content: settings.content,
+    sizeGuide: settings.sizeGuide,
+    products: visible.map((p, i) => publicProduct(p, photos[i])),
+  });
+}
+
+/* Compatibilidad: la tienda anterior pedía catálogo y stock por separado. */
+async function legacyCatalog() {
+  const [settings, products] = await Promise.all([loadSettings(), loadProducts()]);
+  const { promoActive, ...pricing } = settings.pricing;
+  return json({
+    promoActive, pricing,
+    products: products.filter((p) => colorsOf(p).length).map((p) => ({
+      slug: p.slug, n: p.n, name: p.name, description: p.description, price: p.price, photos: [],
+      colors: colorsOf(p).map((c) => ({ ...c, sizes: SIZES })),
+    })),
+  });
+}
+async function legacyStock() {
+  const available: Record<string, boolean> = {};
+  for (const p of await loadProducts()) for (const v of p.variants) if (v.active) available[vkey(p.slug, v.color, v.size)] = v.qty > 0;
+  return json({ available });
+}
+
+/* ---------- pedido ---------- */
+
+async function createOrder(req: Request) {
+  const body = await readJson(req);
+  if (body.website) return json({ ok: true });                      // campo trampa: lo completan los bots
+
+  if (!Object.hasOwn(PAYMENTS, body.payment)) throw fail(400, "Elegí un medio de pago.");
+  if (!Object.hasOwn(DELIVERIES, body.delivery)) throw fail(400, "Elegí un método de entrega.");
+  const pickup = body.delivery === "retiro";
+
+  const c = body.customer || {};
+  const customer = {
+    nombre: str(c.nombre, 80), tel: str(c.tel, 30), mail: str(c.mail, 120),
+    prov: str(c.prov, 60), loc: str(c.loc, 80),
+    dir: pickup ? "" : str(c.dir, 120), cp: pickup ? "" : str(c.cp, 10),   // con retiro no se pide domicilio
+  };
+  if (customer.nombre.length < 3 || !customer.nombre.includes(" ")) throw fail(400, "Ingresá nombre y apellido.");
+  if (customer.tel.replace(/\D/g, "").length < 8) throw fail(400, "Ingresá un teléfono válido.");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(customer.mail)) throw fail(400, "Ingresá un correo válido.");
+  if (!customer.prov || customer.loc.length < 2) throw fail(400, "Completá provincia y localidad.");
+  if (!pickup && customer.dir.length < 4) throw fail(400, "Ingresá tu dirección.");
+  if (!pickup && !/^[A-Za-z0-9 ]{4,8}$/.test(customer.cp)) throw fail(400, "Ingresá un código postal válido.");
+
+  if (!Array.isArray(body.items) || !body.items.length || body.items.length > 30) throw fail(400, "El carrito está vacío.");
+
+  const [settings, products] = await Promise.all([loadSettings(), loadProducts()]);
+  const pricing = settings.pricing;
+  const max = Math.min(10, Number(pricing.maxPerLine) || 10);         // ww_create_order rechaza más de 10 por línea
+  const discounted = pricing.promoActive && pricing.promoMethods.includes(body.payment);
+
+  const merged = new Map<string, { p: Product; color: string; size: string; qty: number }>();
+  for (const item of body.items) {
+    const p = products.find((x) => x.slug === item?.slug);
+    const v = p && variantOf(p, String(item.color), String(item.size));
+    const qty = Math.floor(Number(item?.qty));
+    if (!p || !v || !(qty >= 1)) throw fail(400, "Hay un producto inválido en el carrito.");
+    const key = vkey(p.slug, v.color, v.size);
+    merged.set(key, { p, color: v.color, size: v.size, qty: Math.min(max, (merged.get(key)?.qty || 0) + qty) });
+  }
+
+  const lines = [...merged.values()].map(({ p, color, size, qty }) => {
+    const listUnit = p.price;
+    const unit = discounted ? Math.round((listUnit * (1 - pricing.promoPercent / 100)) / 100) * 100 : listUnit;
+    return { productSku: p.sku, slug: p.slug, name: p.name, color, size, qty, listUnit, unit, subtotal: unit * qty };
+  });
+  const list = lines.reduce((sum, l) => sum + l.listUnit * l.qty, 0);
+  const total = lines.reduce((sum, l) => sum + l.subtotal, 0);
+
+  const order = {
+    id: "", createdAt: new Date().toISOString(), status: "pendiente", customer,
+    delivery: { id: body.delivery, label: DELIVERIES[body.delivery] },
+    payment: { id: body.payment, label: PAYMENTS[body.payment] },
+    items: lines.map(({ productSku: _sku, ...rest }) => rest),
+    totals: { list, discount: list - total, total },
+  };
+
+  // El código de pedido es aleatorio: si justo choca con uno existente, se prueba con otro.
+  for (let attempt = 0; ; attempt++) {
+    order.id = orderId();
+    const { items: _items, ...header } = order;
+    const { error } = await db.rpc("ww_create_order", { p_order: header, p_items: lines });
+    if (!error) break;
+    if (error.code === "23505" && attempt < 3) continue;
+    if (error.message.includes("STOCK_INSUFICIENTE")) {
+      const name = error.message.split("STOCK_INSUFICIENTE:")[1]?.trim();
+      throw fail(409, name ? `${name}: no queda stock suficiente.` : "No queda stock suficiente.");
+    }
+    console.error("No se pudo registrar el pedido:", error);
+    throw fail(500, "No pudimos registrar el pedido. Probá de nuevo.");
+  }
+  return json({ ok: true, order });
+}
+
+/* ---------- administración ---------- */
+
+async function requireAdmin(req: Request) {
+  const token = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) throw fail(401, "Sesión no iniciada.");
+  const { data, error } = await db.auth.getUser(token);
+  if (error || !data.user) throw fail(401, "Sesión inválida o vencida.");
+  const { data: admin, error: adminError } = await db.from("admin_users").select("user_id").eq("user_id", data.user.id).maybeSingle();
+  if (adminError) throw adminError;
+  if (!admin) throw fail(403, "No tenés permisos de administrador.");
+  return data.user;
+}
+
+async function adminData() {
+  const [settings, products, ordersRes] = await Promise.all([
+    loadSettings(),
+    loadProducts(true),
+    db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(300),
+  ]);
+  if (ordersRes.error) throw ordersRes.error;
+
+  const variants = products.filter((p) => p.active).flatMap((p) =>
+    colorsOf(p).flatMap((c) => SIZES.map((size) => {
+      const v = variantOf(p, c.name, size);
+      return { id: v?.id ?? null, key: vkey(p.slug, c.name, size), slug: p.slug, name: p.name, color: c.name, size, qty: v?.qty ?? 0 };
+    })));
+
+  const orders = (ordersRes.data || []).map((o: any) => ({
+    id: o.order_code, createdAt: o.created_at, updatedAt: o.updated_at, status: o.status,
+    customer: o.customer, delivery: o.delivery, payment: o.payment, totals: o.totals,
+    items: (o.order_items || []).map((i: any) => ({
+      slug: i.product_slug, name: i.product_name, color: i.color_name, size: i.size_label,
+      qty: i.quantity, listUnit: i.list_unit_price, unit: i.unit_price, subtotal: i.subtotal,
+    })),
+  }));
+
+  return json({
+    variants, orders,
+    products: products.map((p) => ({ slug: p.slug, name: p.name, price: p.price, description: p.description, active: p.active, colors: colorsOf(p) })),
+    settings,
+  });
+}
+
+async function adminSetStock(req: Request) {
+  const body = await readJson(req);
+  const [slug, color, size, extra] = str(body.key, 200).split("|");
+  if (!slug || !color || !size || extra !== undefined) throw fail(400, "Variante inválida.");
+
+  const p = (await loadProducts()).find((x) => x.slug === slug);
+  if (!p) throw fail(404, "Producto inexistente.");
+  if (!SIZES.includes(size) || !colorsOf(p).some((c) => c.name === color)) throw fail(400, "Variante inválida.");
+
+  const qty = body.qty === null || body.qty === "" || body.qty === undefined ? 0 : Math.floor(Number(body.qty));
+  if (!(qty >= 0 && qty <= 9999)) throw fail(400, "La cantidad debe ser un número entre 0 y 9999.");
+
+  const { data: variantId, error } = await db.rpc("ww_ensure_variant", { p_name: p.name, p_color: color, p_size: size });
+  if (error) throw error;
+  const { error: setError } = await db.rpc("ww_set_stock", { p_variant_id: variantId, p_quantity: qty });
+  if (setError) throw setError;
+  return json({ ok: true, key: vkey(slug, color, size), qty });
+}
+
+async function adminOrderStatus(req: Request) {
+  const body = await readJson(req);
+  if (!STATUSES.includes(body.status)) throw fail(400, "Estado inválido.");
+  const { data, error } = await db.rpc("ww_update_order_status", { p_order_code: str(body.id, 40), p_status: body.status });
+  if (error) {
+    if (error.code === "P0001") throw fail(400, error.message);     // RAISE EXCEPTION de la función: mensaje para el panel
+    throw error;
+  }
+  return json({ ok: true, order: data });
+}
+
+const validPrice = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 100000000;
+const validHex = (s: string) => /^#[0-9a-f]{6}$/i.test(s);
+
+async function adminAddModel(req: Request) {
+  const b = await readJson(req);
+  const name = str(b.name, 80), slug = str(b.slug, 80), color = str(b.color, 60), hex = str(b.hex, 7), price = Number(b.price);
+  if (!name || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !color || color.includes("|") || !validHex(hex) || !validPrice(price)) {
+    throw fail(400, "Datos del modelo inválidos.");
+  }
+  const quantities = b.quantities || {};
+  if (!SIZES.every((k) => Number.isInteger(quantities[k]) && quantities[k] >= 0 && quantities[k] <= 9999)) throw fail(400, "Stock inválido.");
+
+  const existing = await loadProducts(true);
+  if (existing.some((p) => p.slug === slug || p.name.toLowerCase() === name.toLowerCase())) throw fail(409, "El modelo ya existe.");
+
+  const { error } = await db.rpc("ww_add_model", {
+    p_slug: slug, p_name: name, p_color: color, p_hex: hex, p_price: price,
+    p_description: str(b.description, 1000), p_quantities: quantities,
+  });
+  if (error) throw error;
+  return json({ ok: true });
+}
+
+async function adminUpdateModel(req: Request) {
+  const b = await readJson(req);
+  const slug = str(b.slug, 80);
+  const patch: Record<string, unknown> = {};
+  if (b.price !== undefined) {
+    const price = Number(b.price);
+    if (!validPrice(price)) throw fail(400, "El precio debe ser un número entero mayor a cero.");
+    patch.price = price;
+  }
+  if (b.description !== undefined) patch.description = str(b.description, 1000);
+  if (b.active !== undefined) patch.active = b.active === true;
+  if (!Object.keys(patch).length) throw fail(400, "No hay cambios para guardar.");
+
+  const { data, error } = await db.from("products").update(patch).eq("slug", slug).select("slug");
+  if (error) throw error;
+  if (!data?.length) throw fail(404, "Producto inexistente.");
+  return json({ ok: true });
+}
+
+async function adminAddColor(req: Request) {
+  const b = await readJson(req);
+  const slug = str(b.slug, 80), color = str(b.color, 60), hex = str(b.hex, 7);
+  if (!color || color.includes("|") || !validHex(hex)) throw fail(400, "Color inválido.");
+  const p = (await loadProducts()).find((x) => x.slug === slug);
+  if (!p) throw fail(404, "Producto inexistente o oculto.");
+  if (colorsOf(p).some((c) => c.name.toLowerCase() === color.toLowerCase())) throw fail(409, "Ese modelo ya tiene ese color.");
+
+  // Si el color ya existe para otro modelo se reutiliza tal cual, sin cambiarle el tono.
+  const { data: found, error: findError } = await db.from("colors").select("name").ilike("name", color).maybeSingle();
+  if (findError) throw findError;
+  const colorName = found?.name || color;
+  if (!found) {
+    const { error } = await db.from("colors").insert({ name: color, hex_code: hex });
+    if (error) throw error;
+  }
+  for (const size of SIZES) {
+    const { error } = await db.rpc("ww_ensure_variant", { p_name: p.name, p_color: colorName, p_size: size });
+    if (error) throw error;
+  }
+  return json({ ok: true, color: colorName });
+}
+
+async function adminSaveSettings(req: Request) {
+  const b = await readJson(req);
+  const rows: { key: string; value: unknown; updated_at: string }[] = [];
+  const now = new Date().toISOString();
+
+  if (b.pricing !== undefined) {
+    const p = b.pricing || {};
+    const list = Number(p.list), promoPercent = Number(p.promoPercent);
+    if (!validPrice(list)) throw fail(400, "El precio de lista debe ser un número entero mayor a cero.");
+    if (!Number.isInteger(promoPercent) || promoPercent < 0 || promoPercent > 90) throw fail(400, "El descuento debe estar entre 0 y 90.");
+    const current = (await loadSettings()).pricing;
+    rows.push({ key: "pricing", value: { ...current, list, promoPercent, promoActive: p.promoActive === true }, updated_at: now });
+  }
+
+  if (b.content !== undefined) {
+    const c = b.content || {}, info = c.info || {};
+    const heroImage = str(c.heroImage, 500);
+    if (heroImage && !/^https:\/\//i.test(heroImage)) throw fail(400, "La foto de portada debe ser una dirección https.");
+    rows.push({
+      key: "content", updated_at: now,
+      value: {
+        banner: str(c.banner, 120), promoSpecial: str(c.promoSpecial, 120), heroImage,
+        envioGratis: c.envioGratis === true, retiroNote: str(c.retiroNote, 300), envioNote: str(c.envioNote, 300),
+        email: str(c.email, 120), transferAlias: str(c.transferAlias, 60), transferTitular: str(c.transferTitular, 80),
+        info: { envios: str(info.envios, 3000), pagos: str(info.pagos, 3000), cambios: str(info.cambios, 3000), devoluciones: str(info.devoluciones, 3000) },
+      },
+    });
+  }
+
+  if (b.sizeGuide !== undefined) {
+    const g = b.sizeGuide || {};
+    const columns = (Array.isArray(g.columns) ? g.columns : []).slice(0, 8).map((x: unknown) => str(x, 40));
+    const table = (Array.isArray(g.rows) ? g.rows : []).slice(0, 20)
+      .map((r: unknown) => (Array.isArray(r) ? r : []).slice(0, columns.length).map((x: unknown) => str(x, 40)));
+    rows.push({ key: "size_guide", value: { note: str(g.note, 500), columns, rows: table }, updated_at: now });
+  }
+
+  if (!rows.length) throw fail(400, "No hay cambios para guardar.");
+  const { error } = await db.from("site_settings").upsert(rows);
+  if (error) throw error;
+  return json({ ok: true, settings: await loadSettings() });
+}
+
+async function adminRegisterPurchase(req: Request) {
+  const body = await readJson(req);
+  const variantId = str(body.variant_id, 50), quantity = Math.floor(Number(body.quantity));
+  if (!variantId) throw fail(400, "Falta seleccionar la variante.");
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 9999) throw fail(400, "Cantidad inválida.");
+  const { data, error } = await db.rpc("ww_register_stock_purchase", { p_variant_id: variantId, p_quantity: quantity });
+  if (error) throw error;
+  return json(data);
+}
+
+async function adminPurchases() {
+  const { data, error } = await db.from("stock_purchases").select("id,variant_id,quantity,created_at").order("created_at", { ascending: false }).limit(300);
+  if (error) throw error;
+  return json({ purchases: data || [] });
+}
+
+/* ---------- rutas ---------- */
+
+const PUBLIC_ROUTES: Record<string, (req: Request) => Promise<Response>> = {
+  "GET bootstrap": bootstrap,
+  "GET catalog": legacyCatalog,
+  "GET stock": legacyStock,
+  "POST order": createOrder,
+};
+const ADMIN_ROUTES: Record<string, (req: Request) => Promise<Response>> = {
+  "GET admin/data": adminData,
+  "POST admin/stock": adminSetStock,
+  "POST admin/order-status": adminOrderStatus,
+  "POST admin/model": adminAddModel,
+  "POST admin/model-update": adminUpdateModel,
+  "POST admin/color": adminAddColor,
+  "POST admin/settings": adminSaveSettings,
+  "POST admin/purchase": adminRegisterPurchase,
+  "GET admin/purchases": adminPurchases,
+};
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  try {
+    const segments = new URL(req.url).pathname.split("/").filter(Boolean);
+    const at = Math.max(...FUNCTION_NAMES.map((n) => segments.lastIndexOf(n)));
+    const route = `${req.method} ${at >= 0 ? segments.slice(at + 1).join("/") : segments.join("/")}`;
+
+    if (PUBLIC_ROUTES[route]) return await PUBLIC_ROUTES[route](req);
+    if (ADMIN_ROUTES[route]) {
+      await requireAdmin(req);
+      return await ADMIN_ROUTES[route](req);
+    }
+    return json({ error: "Ruta no encontrada." }, 404);
+  } catch (e) {
+    if (e instanceof HttpError) return json({ error: e.message }, e.status);
+    console.error("Error interno:", e instanceof Error ? e.stack : JSON.stringify(e));
+    return json({ error: "Error del servidor. Probá de nuevo en un momento." }, 500);
+  }
+});

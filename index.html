@@ -302,6 +302,9 @@ section.block{padding-block:clamp(36px,6vw,72px)}
 .pt{width:100%;border-collapse:collapse;font-size:.82rem}
 .pt td{padding:9px 0;border-top:1px solid var(--line-soft)}
 .pt td:last-child{text-align:right;font-weight:700}
+.pt.sg th{text-align:left;font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:0 0 8px;color:var(--fg)}
+.pt.sg td,.pt.sg td:last-child{text-align:left;font-weight:500}
+.pt.sg td:first-child{font-weight:700;color:var(--fg)}
 details.acc{border-top:1px solid var(--line)}
 details.acc:last-of-type{border-bottom:1px solid var(--line)}
 details.acc summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;padding:15px 0;font-size:.68rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
@@ -309,7 +312,6 @@ details.acc summary::-webkit-details-marker{display:none}
 details.acc summary::after{content:"+";font-size:1.1rem;line-height:1}
 details[open].acc summary::after{content:"–"}
 details.acc .body{padding-bottom:16px;font-size:.86rem;color:var(--muted)}
-.placeholder-text{font-style:italic}
 .buybar{position:fixed;left:0;right:0;bottom:0;z-index:35;background:var(--surface);border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:14px;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 .buybar small{display:block;font-size:.58rem;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .buybar b{font-size:1.15rem;color:var(--accent-text)}
@@ -474,6 +476,9 @@ pre.order{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,M
   text-transform: none;
 }
 
+.price .cash-price.nopromo { color: var(--fg); }
+.price .cash-price.nopromo::after { content: none; }
+
 /* PRECIOS EN LA FICHA DEL PRODUCTO */
 .price.lg .now {
   font-size: 1.2rem;
@@ -571,14 +576,14 @@ const CONFIG = {
   /* NAVEGACIÓN — [ruta, texto]. */
   nav: [["inicio","Inicio"],["shop","Tienda"],["coleccion","Colección"],["nosotros","Nosotros"],["contacto","Contacto"]],
 
-  /* PRECIOS Y PRODUCTOS: llegan de la Edge Function de Supabase (rapid-handler/catalog), que combina catalog.json del repo (precio de lista, promo) con la base de datos. Acá sólo se cargan al iniciar. */
+  /* PRECIOS Y PRODUCTOS: viven en la base de datos y se editan en el panel. Llegan al iniciar (ver loadStore). */
   pricing: { list: 0, promoPercent: 0, promoMethods: [], maxPerLine: 10 },
-  promo: {
-    active: true,
-    banner: ["HASTA 15% OFF + ENVÍO GRATIS"],
-    chip: "15% OFF",
-    special: "Precio especial de lanzamiento"
-  },
+  /* Banner, promoción, textos de información, notas de entrega, correo, datos de transferencia,
+     foto de portada y guía de talles se editan en el panel (/admin.html → Contenido) y llegan al cargar. */
+  promo: { active: false, banner: [""], chip: "", special: "" },
+  shippingFree: false,
+  transfer: { alias: "", holder: "" },
+  sizeGuide: { note: "", columns: [], rows: [] },
 
   paymentMethods: [
     { id: "debito",        label: "Débito",        hint: "Te enviamos el link de pago", gateway: "mercadopago" },
@@ -589,28 +594,28 @@ const CONFIG = {
   defaultPayment: "transferencia",
 
   deliveryMethods: [
-    { id: "retiro", label: "Retiro", note: "Punto de retiro a completar." },
-    { id: "envio",  label: "Envío a domicilio", note: "Costo y plazo a completar según servicio de envío." }
+    { id: "retiro", label: "Retiro", note: "" },
+    { id: "envio",  label: "Envío a domicilio", note: "" }
   ],
 
-  /* CONTACTO — completá las URL. Vacío = "A configurar". */
+  /* CONTACTO — un canal sin datos no se muestra. El correo se carga desde el panel. */
   contact: {
-    instagram: { label: "Instagram", text: "@widewear.ar", handle: "widewear.ar", url: "https://www.instagram.com/widewear.ar?dmpr=bjlib2MwYWsyc2Rj&utm_source=qr" },
+    instagram: { label: "Instagram", text: "@widewear.ar", handle: "widewear.ar", url: "https://www.instagram.com/widewear.ar" },
     whatsapp:  { label: "WhatsApp",  text: "+54 9 341 628 4240", number: "5493416284240", url: "https://wa.me/5493416284240" },
-    email:     { label: "Correo",    text: "", url: "" }      // ej: text "hola@...", url "mailto:hola@..."
+    email:     { label: "Correo",    text: "", url: "" }
   },
 
-  /* TEXTOS DE INFORMACIÓN — vacío = "Contenido a completar." */
+  /* TEXTOS DE INFORMACIÓN — una sección sin texto no se muestra. */
   info: {
     envios:       { title: "Envíos",       text: "" },
-    pagos:        { title: "Medios de pago", text: "Débito y crédito con link de pago de Mercado Pago, transferencia bancaria y efectivo. Después de hacer tu pedido te escribimos por WhatsApp o Instagram para coordinar el pago y la entrega. 15% OFF pagando en efectivo o transferencia." },
+    pagos:        { title: "Medios de pago", text: "" },
     cambios:      { title: "Cambios",      text: "" },
     devoluciones: { title: "Devoluciones", text: "" }
   },
 
-  products: [],   // se carga desde rapid-handler/catalog; las cantidades de stock se manejan en /admin.html
+  products: [],   // se carga al iniciar; modelos y stock se manejan en /admin.html
 
-  /* FOTOS DE CAMPAÑA — vacío = espacio preparado. */
+  /* FOTO DE PORTADA — se carga desde el panel. */
   campaign: { hero: "", collection: "" }
 };
 
@@ -651,17 +656,11 @@ const INTEGRATIONS = {
 
   async processOrder(payload) {
     try {
-      const r = await fetch(
-        "https://iyqmjutnllnffcvxamgq.supabase.co/functions/v1/rapid-handler/order",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "apikey": "sb_publishable_5h0iK48_2eFfPn56NvdyEg_rSOBZ2xm"
-          },
-          body: JSON.stringify(payload)
-        }
-      );
+      const r = await fetch(`${API}/order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLIC_KEY },
+        body: JSON.stringify(payload)
+      });
 
       const d = await r.json().catch(() => ({}));
 
@@ -710,98 +709,34 @@ const SIZE_ORDER = ["XS","S","M","L","XL","XXL"];
 
 const state = { galleryIndex: 0, cart: [], pay: CONFIG.defaultPayment, delivery: CONFIG.deliveryMethods[0].id, sel: {}, shop: {color:"", size:"", stock:false}, lastOrder: null, lastFocus: null };
 
-/* ---- catálogo (rapid-handler/catalog) y stock (rapid-handler/stock) ---- */
-async function loadCatalog(){
-  const r = await fetch(`${SUPABASE_URL}/functions/v1/rapid-handler/catalog`, { cache: "no-store", headers:{apikey:SUPABASE_PUBLIC_KEY} });
-  if (!r.ok) throw new Error("catalog");
-  const c = await r.json();
-  Object.assign(CONFIG.pricing, c.pricing);
-  CONFIG.promo.active = c.promoActive !== false;
-  CONFIG.products.splice(0, CONFIG.products.length, ...c.products.map(p => ({
-    ...p, description: p.description || "", photos: p.photos || [], galleryPhotos: [],
-    colors: p.colors.map(col => ({ ...col, sizes: ["S","M","L","XL","XXL"].map(s => ({ size: s, available: false })) }))
-  })));
-  await loadProductPhotos();
-}
-
+/* ---- carga de la tienda: catálogo, stock, fotos y contenido llegan en un solo pedido ---- */
 const SUPABASE_URL = "https://iyqmjutnllnffcvxamgq.supabase.co";
 const SUPABASE_PUBLIC_KEY = "sb_publishable_5h0iK48_2eFfPn56NvdyEg_rSOBZ2xm";
-const IMAGE_EXTENSIONS = /\.(avif|gif|jpe?g|png|webp)$/i;
-function storagePublicUrl(slug, name){
-  const path = [slug, name].map(part => encodeURIComponent(part)).join("/");
-  return `${SUPABASE_URL}/storage/v1/object/public/product-photos/${path}`;
+const API = `${SUPABASE_URL}/functions/v1/ww-api`;
+
+async function loadStore(){
+  const r = await fetch(`${API}/bootstrap`, { cache: "no-store", headers: { apikey: SUPABASE_PUBLIC_KEY } });
+  if (!r.ok) throw new Error("bootstrap " + r.status);
+  const d = await r.json();
+  const { promoActive, ...pricing } = d.pricing;
+  Object.assign(CONFIG.pricing, pricing);
+  CONFIG.products.splice(0, CONFIG.products.length, ...d.products.map(p => ({ ...p, description: p.description || "", photos: p.photos || [] })));
+
+  const c = d.content || {}, info = c.info || {};
+  CONFIG.promo = { active: promoActive !== false, banner: [c.banner || ""], chip: `${P.promoPercent}% OFF`, special: c.promoSpecial || "" };
+  CONFIG.campaign.hero = c.heroImage || "";
+  CONFIG.shippingFree = c.envioGratis === true;
+  CONFIG.transfer = { alias: c.transferAlias || "", holder: c.transferTitular || "" };
+  CONFIG.sizeGuide = d.sizeGuide || CONFIG.sizeGuide;
+  Object.keys(CONFIG.info).forEach(k => { CONFIG.info[k].text = info[k] || ""; });
+  const notes = { retiro: c.retiroNote || "Coordinamos el punto de retiro con vos.", envio: c.envioNote || (CONFIG.shippingFree ? "Envío sin costo." : "Coordinamos el costo y el plazo con vos.") };
+  CONFIG.deliveryMethods.forEach(m => { m.note = notes[m.id]; });
+  CONFIG.contact.email = { label: "Correo", text: c.email || "", url: c.email ? "mailto:" + c.email : "" };
 }
-async function loadProductPhotos(){
-  await Promise.all(CONFIG.products.map(async p => {
-    try {
-      const response = await fetch(`${SUPABASE_URL}/storage/v1/object/list/product-photos`, {
-        method: "POST",
-        cache: "no-store",
-        headers: {
-          "Content-Type": "application/json",
-          "apikey": SUPABASE_PUBLIC_KEY,
-          "Authorization": `Bearer ${SUPABASE_PUBLIC_KEY}`
-        },
-        // Storage espera el prefijo de la carpeta, con la barra final.
-        body: JSON.stringify({ prefix: `${p.slug}/`, limit: 1000, offset: 0, sortBy: { column: "name", order: "asc" } })
-      });
-      if (!response.ok) throw new Error(`Storage ${response.status}`);
-      const files = await response.json();
-      p.galleryPhotos = (Array.isArray(files) ? files : [])
-        .filter(file => file && file.name && (IMAGE_EXTENSIONS.test(file.name) || /^image\//i.test(file.metadata?.mimetype || "")))
-        .sort((a,b) => {
-          const rank = name => /^AAfoto(?:\.[^.]+)?$/i.test(name) ? 0 : /^foto(?:\.[^.]+)?$/i.test(name) ? 1 : 2;
-          return rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
-        })
-        .map(file => storagePublicUrl(p.slug, file.name));
-    } catch (error) {
-      console.warn(`No se pudieron listar las fotos de ${p.slug}:`, error);
-      p.galleryPhotos = [];
-    }
-    // Compatibilidad con la estructura anterior y con las URLs definidas en catalog.json.
-    if (!p.galleryPhotos.length) {
-      const legacy = storagePublicUrl(p.slug, "foto");
-      p.galleryPhotos = [legacy, ...(p.photos || [])].filter(Boolean);
-    }
-  }));
-}
-
-async function loadStock(){
-  try {
-    const r = await fetch(
-      "https://iyqmjutnllnffcvxamgq.supabase.co/functions/v1/rapid-handler/stock",
-      {
-        method: "GET",
-        cache: "no-store",
-        headers: {
-          "apikey": "sb_publishable_5h0iK48_2eFfPn56NvdyEg_rSOBZ2xm"
-        }
-      }
-    );
-
-    if (!r.ok) {
-      console.error("Error cargando stock:", r.status, await r.text());
-      return false;
-    }
-
-    const s = await r.json();
-
-    CONFIG.products.forEach(p =>
-      p.colors.forEach(c =>
-        c.sizes.forEach(z => {
-          const k = p.slug + "|" + c.name + "|" + z.size;
-
-          z.available = s.available?.[k] === true;
-        })
-      )
-    );
-
-    return true;
-
-  } catch (e) {
-    console.error("Error de conexión con Supabase:", e);
-    return false;
-  }
+/* Después de un rechazo por stock se vuelve a pedir todo y se redibuja lo que esté en pantalla. */
+async function refreshStore(){
+  try { await loadStore(); renderCart(); return true; }
+  catch (e) { console.error("No se pudo actualizar la tienda:", e); return false; }
 }
 
 /* ---- precios (misma fórmula que el servidor, que es quien decide el total) ---- */
@@ -855,12 +790,7 @@ function totals(){
 
 /* ---- fotos / espacios preparados ---- */
 
-function productPhotos(p){
-  const photos = p && Array.isArray(p.galleryPhotos) ? p.galleryPhotos : [];
-  if (photos.length) return photos;
-  const fallback = p && Array.isArray(p.photos) ? p.photos : [];
-  return fallback.length ? fallback : (p && p.slug ? [storagePublicUrl(p.slug, "foto")] : []);
-}
+function productPhotos(p){ return p && Array.isArray(p.photos) ? p.photos : []; }
 
 
 function photo(p, i=0, label){
@@ -868,14 +798,11 @@ function photo(p, i=0, label){
   if (photos.length) {
     return `<div class="ph"><img class="ph-img" src="${esc(photos[i] || photos[0])}" alt="${esc(label || (p ? p.name : "WIDE WEAR"))}" loading="lazy" onerror="this.closest('.ph').classList.add('ph-error');this.remove()"></div>`;
   }
-  return `<div class="ph" role="img" aria-label="Foto próximamente">
-    <img class="wm" src="assets/isotipo.png" alt="">
-    <div class="cap"><span>${esc(label || (p ? p.name : "Campaña"))}</span><span>Foto próximamente</span></div>
-  </div>`;
+  return `<div class="ph" role="img" aria-label="${esc(label || (p ? p.name : "WIDE WEAR"))}"><img class="wm" src="assets/isotipo.png" alt=""></div>`;
 }
 function galleryHTML(p){
   const photos = productPhotos(p);
-  if (!photos.length) return `<div class="gallery-empty">Fotos próximamente</div>`;
+  if (!photos.length) return `<div class="gallery-empty"><img src="assets/isotipo.png" alt="" style="width:42%;opacity:.17"></div>`;
   return `<div class="gallery-main" id="productGallery" data-gallery-count="${photos.length}">
     <img id="galleryImage" src="${esc(photos[0])}" alt="${esc(p.name)} — foto 1" fetchpriority="high" onerror="this.closest('.gallery-main').classList.add('gallery-image-error');this.remove()">
     ${photos.length > 1 ? `<button class="gallery-arrow prev" type="button" data-gallery-prev aria-label="Foto anterior">‹</button><button class="gallery-arrow next" type="button" data-gallery-next aria-label="Foto siguiente">›</button><span class="gallery-count" id="galleryCount">1 / ${photos.length}</span>` : ""}
@@ -897,10 +824,10 @@ function setGalleryIndex(index){
 
 /* ---- bloques de precio ---- */
 function priceHTML(p, lg){
+  if (!CONFIG.promo.active) return `<div class="price${lg?" lg":""}"><div class="cash-price nopromo">${fmt(listPrice(p))}</div></div>`;
   return `<div class="price${lg?" lg":""}">
     <div class="row"><strong class="now" aria-label="Precio de lista">${fmt(listPrice(p))}</strong><span class="pct">+ ${P.promoPercent}% OFF</span></div>
     <div class="cash-price">${fmt(promoPrice(p))}</div>
-    
   </div>`;
 }
 function colorLine(p){ return p.colors.map(c => `<span style="display:inline-flex;align-items:center;gap:6px"><span class="sw" style="background:${esc(c.hex)}"></span>${esc(c.name)}</span>`).join(""); }
@@ -941,7 +868,7 @@ function viewHome(){
   return `<div class="view">
   <section class="hero"><div class="hero-in">
     <div class="hero-photo${heroImg?" has":""}">
-      ${heroImg ? `<img class="real" src="${esc(heroImg)}" alt="Campaña WIDE WEAR">` : `<div class="ph-hero"><img src="assets/isotipo.png" alt=""></div><span class="cap">Foto de campaña — portada</span>`}
+      ${heroImg ? `<img class="real" src="${esc(heroImg)}" alt="Campaña WIDE WEAR">` : `<div class="ph-hero"><img src="assets/isotipo.png" alt=""></div>`}
     </div>
     <div class="wrap hero-copy">
       <div class="eyebrow">${esc(B.heroKicker)} · ${esc(B.tagline)}</div>
@@ -952,7 +879,7 @@ function viewHome(){
   </div></section>
 
   <section class="strip"><div class="wrap strip-grid">
-    <div class="benefit-primary">${star}<span>${esc(CONFIG.promo.chip)}</span><span class="launch-note">${esc(CONFIG.promo.special)}</span></div>
+    ${CONFIG.promo.active ? `<div class="benefit-primary">${star}<span>${esc(CONFIG.promo.chip)}</span><span class="launch-note">${esc(CONFIG.promo.special)}</span></div>` : ""}
     <div class="payment-line">${star}<span>Efectivo / Transferencia · Débito · Crédito</span></div>
   </div></section>
 
@@ -1027,7 +954,7 @@ function viewProduct(slug){
   }
   const gallery = galleryHTML(p);
   return `<div class="view"><div class="wrap">
-    <div class="crumb"><a href="#inicio">Inicio</a><span>/</span><a href="#shop">Shop</a><span>/</span><span>${esc(p.name)}</span></div>
+    <div class="crumb"><a href="#inicio">Inicio</a><span>/</span><a href="#shop">Tienda</a><span>/</span><span>${esc(p.name)}</span></div>
     <div class="pdp">
       <div class="gallery">${gallery}</div>
       <div class="pdp-info">
@@ -1044,11 +971,10 @@ function viewProduct(slug){
           <button class="btn" type="button" data-add style="flex:1;min-width:200px">Agregar al carrito</button>
         </div>
         <div>
-          <details class="acc" open><summary>Descripción</summary><div class="body">${p.description ? esc(p.description) : '<span class="placeholder-text">Descripción próximamente.</span>'}</div></details>
+          ${p.description ? `<details class="acc" open><summary>Descripción</summary><div class="body">${text(p.description)}</div></details>` : ""}
+          ${sizeGuideHTML()}
           <details class="acc"><summary>Información de compra</summary><div class="body">
-            <p><b>Medios de pago:</b> ${esc(CONFIG.info.pagos.text)}</p>
-            <p style="margin-top:8px"><b>Envíos:</b> ${infoText("envios")}</p>
-            <p style="margin-top:8px"><b>Cambios y devoluciones:</b> ${infoText("cambios")}</p>
+            ${[["Medios de pago","pagos"],["Envíos","envios"],["Cambios","cambios"],["Devoluciones","devoluciones"]].filter(([,k]) => CONFIG.info[k].text).map(([t,k]) => `<p style="margin-bottom:8px"><b>${t}:</b> ${text(CONFIG.info[k].text)}</p>`).join("") || `<p>Escribinos por WhatsApp o Instagram y te contamos.</p>`}
           </div></details>
         </div>
       </div>
@@ -1056,7 +982,17 @@ function viewProduct(slug){
   </div>
   <div class="buybar"><div><small>${esc(p.name)} · efectivo / transf.</small><b>${fmt(promoPrice(p))}</b></div><button class="btn" type="button" data-add>Agregar al carrito</button></div></div>`;
 }
-function infoText(k){ const t = CONFIG.info[k].text; return t ? esc(t) : '<span class="placeholder-text">Contenido a completar.</span>'; }
+/* Texto cargado desde el panel: se escapa y se respetan los saltos de línea. */
+const text = t => esc(t).replace(/\n/g, "<br>");
+function sizeGuideHTML(){
+  const g = CONFIG.sizeGuide;
+  if (!g || !g.columns.length || !g.rows.length) return "";
+  return `<details class="acc"><summary>Guía de talles</summary><div class="body">
+    <table class="pt sg"><thead><tr>${g.columns.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${g.rows.map(r => `<tr>${g.columns.map((_, i) => `<td>${esc(r[i] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    ${g.note ? `<p style="margin-top:10px">${text(g.note)}</p>` : ""}
+  </div></details>`;
+}
 function fillPdpOptions(){
   const p = product(state.sel.slug); if (!p) return;
   const col = p.colors.find(c => c.name === state.sel.color) || p.colors[0];
@@ -1088,10 +1024,9 @@ function viewNosotros(){
 }
 
 function viewContacto(){
-  const rows = Object.values(CONFIG.contact).map(c => {
-    const ok = c.text || c.url;
-    return `<div class="chan-row"><span class="k">${esc(c.label)}</span><span class="v">${ok ? esc(c.text || c.url) : "A configurar"}</span>${c.url ? `<a class="btn ghost" href="${esc(c.url)}" target="_blank" rel="noopener">Abrir</a>` : ""}</div>`;
-  }).join("");
+  const rows = Object.values(CONFIG.contact).filter(c => c.text || c.url).map(c =>
+    `<div class="chan-row"><span class="k">${esc(c.label)}</span><span class="v">${esc(c.text || c.url)}</span>${c.url ? `<a class="btn ghost" href="${esc(c.url)}" target="_blank" rel="noopener">Abrir</a>` : ""}</div>`
+  ).join("");
   return `<div class="view"><div class="wrap" style="padding-block:20px 70px">
     <div class="crumb"><a href="#inicio">Inicio</a><span>/</span><span>Contacto</span></div>
     <h1 class="display page-title" style="margin-bottom:28px">Contacto</h1>
@@ -1103,7 +1038,7 @@ function viewInfo(){
   return `<div class="view"><div class="wrap" style="padding-block:20px 70px">
     <div class="crumb"><a href="#inicio">Inicio</a><span>/</span><span>Información</span></div>
     <h1 class="display page-title" style="margin-bottom:26px">Información</h1>
-    ${["envios","pagos","cambios","devoluciones"].map(k => `<section class="pol" id="sec-${k}"><h2>${esc(CONFIG.info[k].title)}</h2><p>${infoText(k)}</p></section>`).join("")}
+    ${["envios","pagos","cambios","devoluciones"].filter(k => CONFIG.info[k].text).map(k => `<section class="pol" id="sec-${k}"><h2>${esc(CONFIG.info[k].title)}</h2><p>${text(CONFIG.info[k].text)}</p></section>`).join("") || `<p class="muted">Escribinos por WhatsApp o Instagram y te contamos.</p>`}
   </div></div>`;
 }
 function viewNotFound(){ return `<div class="view"><div class="wrap" style="padding-block:80px"><h1 class="display page-title">404</h1><p class="muted" style="margin:14px 0 24px">No encontramos esa página.</p><a class="btn" href="#shop">Ir a la tienda</a></div></div>`; }
@@ -1116,10 +1051,11 @@ function sumHTML(){
     ${t.lines.map(l => `<div class="sum-line"><div><b>${esc(l.p.name)}</b><small>${esc(l.color)} · ${esc(l.size)} · x${l.qty}</small></div><b>${fmt(l.subtotal)}</b></div>`).join("")}
     <div class="tot"><span>Subtotal (precio de lista)</span><span>${fmt(t.list)}</span></div>
     ${t.discount > 0 ? `<div class="tot"><span>Descuento ${P.promoPercent}% (${esc(m.label)})</span><span class="disc">−${fmt(t.discount)}</span></div>` : ""}
-    <div class="tot"><span>Envío</span><span>${state.delivery==="retiro" ? "Sin costo" : "A coordinar"}</span></div>
+    <div class="tot"><span>Envío</span><span>${state.delivery==="retiro" ? "Sin costo" : (CONFIG.shippingFree ? "Gratis" : "A coordinar")}</span></div>
     <div class="tot final"><span>Total</span><b>${fmt(t.total)}</b></div>
-    <p class="note">${state.delivery==="envio" ? "El total no incluye el costo de envío. " : ""}${t.discount > 0 ? "Precio especial de lanzamiento aplicado." : `Pagando en efectivo o transferencia: ${fmt(t.list - cashDiscount(t))} (${P.promoPercent}% OFF).`}</p>`;
+    <p class="note">${chargesShipping() ? "El total no incluye el costo de envío. " : ""}${t.discount > 0 ? esc(CONFIG.promo.special || "Descuento aplicado") + "." : (CONFIG.promo.active ? `Pagando en efectivo o transferencia: ${fmt(t.list - cashDiscount(t))} (${P.promoPercent}% OFF).` : "")}</p>`;
 }
+const chargesShipping = () => state.delivery === "envio" && !CONFIG.shippingFree;
 /* descuento que se aplicaría con efectivo/transferencia sobre el subtotal de lista (por línea, igual que el carrito) */
 function cashDiscount(t){ return t.lines.reduce((a,l) => a + (l.listUnit - promoPrice(l.p)) * l.qty, 0); }
 
@@ -1155,7 +1091,6 @@ function viewCheckout(){
   </div></div>`;
 }
 
-const PICKUP_DIR = "Retira en persona", PICKUP_CP = "0000";
 function waText(o){ return "Hola! Quiero confirmar este pedido de WIDE WEAR:\n\n" + orderText(o); }
 
 /* Con retiro no hace falta dirección ni código postal: se ocultan y no se validan. */
@@ -1175,7 +1110,8 @@ function viewOrder(){
   const waHref = wa.number ? `https://wa.me/${wa.number}?text=${encodeURIComponent(waText(o))}` : "";
   const igHref = ig.handle ? `https://ig.me/m/${ig.handle}` : (ig.url || "");
 
-  const isTransfer = o.payment?.id === "transferencia";
+  const tr = CONFIG.transfer;
+  const isTransfer = o.payment?.id === "transferencia" && !!tr.alias;
 
   return `<div class="view"><div class="wrap" style="padding-block:30px 80px">
     <div class="folio" style="margin-bottom:22px"><span>Pedido ${esc(o.id)}</span></div>
@@ -1188,10 +1124,10 @@ function viewOrder(){
         : `<div class="warn">No pudimos registrar el pedido en la tienda. Enviá este resumen por WhatsApp o Instagram para que lo tomemos igual.</div>`}
 
       ${saved && isTransfer ? `
-        <div class="transfer-box" style="margin:20px 0;padding:20px;border:1px solid var(--line);border-radius:12px">
-          <p style="margin-bottom:8px"><b>Datos para transferir — Mercado Pago</b></p>
-          <p style="margin-bottom:6px">Alias: <b>widewear.ar</b></p>
-          <p style="margin-bottom:12px">Titular: <b>Ticiana Bacino</b></p>
+        <div class="transfer-box" style="margin:20px 0;padding:20px;border:1px solid var(--line)">
+          <p style="margin-bottom:8px"><b>Datos para transferir</b></p>
+          <p style="margin-bottom:${tr.holder ? 6 : 12}px">Alias: <b>${esc(tr.alias)}</b></p>
+          ${tr.holder ? `<p style="margin-bottom:12px">Titular: <b>${esc(tr.holder)}</b></p>` : ""}
           <p class="note">Una vez realizada la transferencia, enviá el comprobante por WhatsApp para confirmar tu pedido.</p>
         </div>
       ` : ""}
@@ -1225,7 +1161,7 @@ function orderText(o){
   }
 
   L.push(
-    `Total: ${fmt(o.totals?.total ?? 0)}${o.delivery?.id === "envio" ? " (+ envío a coordinar)" : ""}`,
+    `Total: ${fmt(o.totals?.total ?? 0)}${o.delivery?.id === "envio" ? (CONFIG.shippingFree ? " (envío gratis)" : " (+ envío a coordinar)") : ""}`,
     ""
   );
 
@@ -1253,11 +1189,11 @@ function renderCart(){
   $("#cartBtn").setAttribute("aria-label", `Abrir carrito, ${t.units} ${t.units===1?"producto":"productos"}`);
   if (!t.lines.length) {
     $("#cartBody").innerHTML = `<div class="empty-cart"><p class="display">Tu carrito está vacío</p><p class="muted">Elegí un modelo y un talle para empezar.</p><a class="btn" href="#shop" data-close>Ir a la tienda</a></div>`;
-    $("#cartFoot").innerHTML = `<p class="note">${esc(CONFIG.promo.chip)}. ${esc(CONFIG.promo.special)}.</p>`;
+    $("#cartFoot").innerHTML = CONFIG.promo.active ? `<p class="note">${[CONFIG.promo.chip, CONFIG.promo.special].filter(Boolean).map(esc).join(". ")}.</p>` : "";
     return;
   }
   $("#cartBody").innerHTML = t.lines.map((l, i) => `<div class="line">
-      ${photo(l.p, 0, l.p.name).replace('aria-label="Espacio para foto de', 'aria-label="Foto de')}
+      ${photo(l.p, 0, l.p.name)}
       <div style="min-width:0"><h3>${esc(l.p.name)}</h3><div class="sub">${esc(l.color)} · Talle ${esc(l.size)}</div>
         <div class="controls">
           <div class="qty" role="group" aria-label="Cantidad de ${esc(l.p.name)}"><button type="button" data-dec="${i}" aria-label="Menos">−</button><output>${l.qty}</output><button type="button" data-inc="${i}" aria-label="Más">+</button></div>
@@ -1314,7 +1250,7 @@ function renderRoute(keepScroll){
 /* ---------- estructura fija ---------- */
 function buildShell(){
   const pr = CONFIG.promo;
-  $("#promo").hidden = !pr.active;
+  $("#promo").hidden = !pr.active || !pr.banner[0];
  $("#promo").innerHTML = `
   <div class="promo-in">
     ${Array.from({length:16}, () =>
@@ -1323,17 +1259,18 @@ function buildShell(){
   </div>`;
   $("#nav").innerHTML = CONFIG.nav.map(([h,l]) => `<a href="#${h}">${esc(l)}</a>`).join("");
   $("#ovLinks").innerHTML = CONFIG.nav.map(([h,l],i) => `<a href="#${h}" data-close>${esc(l)}<small>0${i+1}</small></a>`).join("");
-  $("#menuPromo").textContent = pr.chip + " — " + pr.special;
-  const ct = Object.values(CONFIG.contact).map(c => (c.url ? `<li><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)}${c.text ? " — " + esc(c.text) : ""}</a></li>` : `<li style="opacity:.7">${esc(c.label)} — a configurar</li>`)).join("");
+  $("#menuPromo").textContent = pr.active ? [pr.chip, pr.special].filter(Boolean).join(" — ") : "";
+  const ct = Object.values(CONFIG.contact).filter(c => c.url).map(c => `<li><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)}${c.text ? " — " + esc(c.text) : ""}</a></li>`).join("");
+  const infoLinks = [["envios","Envíos"],["pagos","Medios de pago"],["cambios","Cambios"],["devoluciones","Devoluciones"]].filter(([k]) => CONFIG.info[k].text).map(([k,l]) => `<li><a href="#${k}">${l}</a></li>`).join("");
   $("#footer").innerHTML = `<div class="wrap">
     <div class="f-grid">
       <div><img class="f-logo" src="assets/logo-principal.png" alt="WIDE WEAR" width="628" height="303"><p class="eyebrow">${esc(CONFIG.brand.tagline)}</p></div>
       <div><h4>Tienda</h4><ul><li><a href="#inicio">Inicio</a></li><li><a href="#shop">Tienda</a></li><li><a href="#coleccion">Colección</a></li><li><a href="#nosotros">Nosotros</a></li><li><a href="#contacto">Contacto</a></li></ul></div>
       <div><h4>Contacto y redes</h4><ul>${ct}</ul></div>
-      <div><h4>Información</h4><ul><li><a href="#envios">Envíos</a></li><li><a href="#pagos">Medios de pago</a></li><li><a href="#cambios">Cambios y devoluciones</a></li></ul>
+      <div><h4>Información</h4><ul>${infoLinks}</ul>
         <p style="margin-top:14px;font-size:.74rem;opacity:.75">Mercado Pago · Débito · Crédito · Transferencia · Efectivo</p></div>
     </div>
-    <div class="f-bottom"><span>${esc(CONFIG.promo.chip)}</span><span>© ${new Date().getFullYear()} ${esc(CONFIG.brand.name)}</span></div>
+    <div class="f-bottom"><span>${pr.active ? esc(pr.chip) : ""}</span><span>© ${new Date().getFullYear()} ${esc(CONFIG.brand.name)}</span></div>
   </div>`;
 }
 
@@ -1426,7 +1363,7 @@ document.addEventListener("submit", async e => {
   if (first) { first.focus(); return; }
   const t = totals(), m = method(state.pay), d = CONFIG.deliveryMethods.find(x => x.id === state.delivery);
   const customer = { nombre:v("nombre"), tel:v("tel"), mail:v("mail"), prov:v("prov"), loc:v("loc"),
-    dir: isPickup() ? PICKUP_DIR : v("dir"), cp: isPickup() ? PICKUP_CP : v("cp") };   // el servidor exige ambos campos
+    dir: isPickup() ? "" : v("dir"), cp: isPickup() ? "" : v("cp") };
   const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "Enviando…";
   const res = await INTEGRATIONS.processOrder({
     customer, delivery: d.id, payment: m.id, website: f.elements.website.value,
@@ -1435,7 +1372,7 @@ document.addEventListener("submit", async e => {
   if (res.status === "rejected") {
     btn.disabled = false; btn.textContent = "Finalizar pedido";
     const box = $("#coMsg"); box.textContent = res.message; box.hidden = false; box.scrollIntoView({ block:"center" });
-    loadStock();
+    refreshStore();
     return;
   }
   let order;
@@ -1457,9 +1394,9 @@ window.addEventListener("hashchange", () => { closeAll(); if (ready) renderRoute
 /* ---------- inicio ---------- */
 (async function boot(){
   buildShell();
-  try { await loadCatalog(); }
-  catch (e) { $("#main").innerHTML = `<div class="wrap" style="padding-block:80px"><h1 class="display page-title">Un momento</h1><p class="muted" style="margin:14px 0 24px">No pudimos cargar la tienda. Revisá tu conexión e intentá de nuevo.</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button></div>`; return; }
-  await loadStock();
+  try { await loadStore(); }
+  catch (e) { console.error(e); $("#main").innerHTML = `<div class="wrap" style="padding-block:80px"><h1 class="display page-title">Un momento</h1><p class="muted" style="margin:14px 0 24px">No pudimos cargar la tienda. Revisá tu conexión e intentá de nuevo.</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button></div>`; return; }
+  buildShell();                                   // de nuevo, ya con banner, contacto y enlaces cargados
   loadCart(); loadLastOrder(); renderCart(); ready = true; renderRoute();
 })();
 </script>

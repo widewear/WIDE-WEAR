@@ -74,12 +74,39 @@ p{margin:0}
 .link:hover{color:var(--accent-text)}
 
 /* barra promocional */
-.promo{position:relative;z-index:41;background:#444444;color:#fff;text-align:center;padding:10px 0}
-.promo-in{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:.6rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
-.promo-in b{font-weight:700}
-.promo .star{width:9px;height:9px}
-.promo-in .opt3 span{font-weight:800;text-decoration:underline;text-underline-offset:3px}
-@media (max-width:620px){.promo-in .opt3,.promo-in .opt3+.star{display:none}}
+.promo{
+  position:relative;
+  z-index:41;
+  background:#FF2020;
+  color:#fff;
+  padding:12px 0;
+  overflow:hidden;
+}
+
+.promo-in{
+  display:flex;
+  width:max-content;
+  white-space:nowrap;
+  font-size:.75rem;
+  font-weight:800;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  animation:promoScroll 22s linear infinite;
+}
+
+.promo-in b{
+  flex-shrink:0;
+  padding:0 30px;
+}
+
+@keyframes promoScroll{
+  from{transform:translateX(0)}
+  to{transform:translateX(-50%)}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .promo-in{animation:none}
+}
 .star{width:11px;height:11px;flex:none;fill:currentColor}
 
 /* header */
@@ -1195,7 +1222,12 @@ function renderRoute(keepScroll){
 function buildShell(){
   const pr = CONFIG.promo;
   $("#promo").hidden = !pr.active;
-  $("#promo").innerHTML = `<div class="wrap"><div class="promo-in"><b>${esc(pr.banner[0])}</b></div></div>`;
+ $("#promo").innerHTML = `
+  <div class="promo-in">
+    ${Array.from({length:16}, () =>
+      `<b>${esc(pr.banner[0])} &nbsp; ✦</b>`
+    ).join("")}
+  </div>`;
   $("#nav").innerHTML = CONFIG.nav.map(([h,l]) => `<a href="#${h}">${esc(l)}</a>`).join("");
   $("#ovLinks").innerHTML = CONFIG.nav.map(([h,l],i) => `<a href="#${h}" data-close>${esc(l)}<small>0${i+1}</small></a>`).join("");
   $("#menuPromo").textContent = pr.chip + " — " + pr.special;

@@ -429,6 +429,47 @@ pre.order{white-space:pre-wrap;overflow-wrap:anywhere;font-family:ui-monospace,M
     transform: translateX(-50%);
   }
 }
+/* PRECIO DE LISTA */
+.price .now {
+  font-size: .95rem;
+  font-weight: 600;
+  color: #555555;
+}
+
+/* PRECIO CON DESCUENTO */
+.price .cash-price {
+  color: #FF2020;
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin-top: 3px;
+}
+
+/* PORCENTAJE DE DESCUENTO */
+.price .pct {
+  color: #FF2020;
+  font-weight: 700;
+}
+
+/* ACLARACIÓN DEL MEDIO DE PAGO */
+.price .cash-price::after {
+  content: " con transferencia o efectivo";
+  font-size: .65rem;
+  font-weight: 500;
+  color: #FF2020;
+  margin-left: 5px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* PRECIOS EN LA FICHA DEL PRODUCTO */
+.price.lg .now {
+  font-size: 1.2rem;
+}
+
+.price.lg .cash-price {
+  font-size: 1.45rem;
+}
+
 </style>
 
 </head>

@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>WIDE WEAR — Administración</title>
 
+<link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
@@ -682,6 +683,27 @@ document.addEventListener("submit",async e=>{
   catch(err){ const el=f.querySelector("#modelError"); if(el) el.textContent=err.message; toast(err.message); }
   finally{b.disabled=false;}
 });
+/* Achica la foto antes de subirla: lado mayor de 1600 px, en WebP.
+   Si el navegador no puede, o el resultado pesa más, se sube el original. */
+const PHOTO_MAX_SIDE = 1600;
+async function shrinkPhoto(file) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    if (bmp.close) bmp.close();
+    const blob = await new Promise(done => canvas.toBlob(done, "image/webp", 0.85));
+    if (!blob || blob.type !== "image/webp" || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", { type: "image/webp" });
+  } catch (err) {
+    console.warn("No se pudo achicar la foto, se sube el original:", err);
+    return file;
+  }
+}
+
 async function uploadPhotos(slug, files) {
   try {
     const selected = Array.from(files || []);
@@ -696,6 +718,8 @@ async function uploadPhotos(slug, files) {
     }
 
     toast(`Subiendo ${selected.length} ${selected.length === 1 ? "foto" : "fotos"}...`);
+    const prepared = [];
+    for (const file of selected) prepared.push(await shrinkPhoto(file));
     const { data: existing, error: listError } = await sb.storage
       .from("product-photos")
       .list(slug, { limit: 1000, sortBy: { column: "name", order: "asc" } });
@@ -705,7 +729,7 @@ async function uploadPhotos(slug, files) {
     const extFor = file => ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[file.type]);
     const uploaded = [];
 
-    for (const file of selected) {
+    for (const file of prepared) {
       let filename;
       if (![...names].some(name => /^AAfoto\.(jpg|jpeg|png|webp)$/i.test(name))) {
         filename = `AAfoto.${extFor(file)}`;
@@ -816,7 +840,7 @@ ${(o.items || []).map(i => `
 <p>${esc(c.tel)} · <a href="mailto:${esc(c.mail)}">${esc(c.mail)}</a></p>
 
 <h3 style="margin-top:10px">Entrega — ${esc(o.delivery?.label || "")}</h3>
-<p>${esc(c.dir)}, ${esc(c.loc)}, ${esc(c.prov)} (CP ${esc(c.cp)})</p>
+<p>${o.delivery?.id === "retiro" ? `${esc(c.loc)}, ${esc(c.prov)}` : `${esc(c.dir)}, ${esc(c.loc)}, ${esc(c.prov)} (CP ${esc(c.cp)})`}</p>
 </div>
 
 </div>

@@ -3,11 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>WIDE WEAR</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<title>WIDE WEAR — Streetwear oversize</title>
+<meta name="description" content="WIDE WEAR es indumentaria urbana masculina: ropa oversize de estilo streetwear, pensada desde el minimalismo. 15% OFF pagando en efectivo o transferencia.">
+<meta name="theme-color" content="#F5F5F5">
+<link rel="canonical" href="https://widewear.github.io/WIDE-WEAR/">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WIDE WEAR">
+<meta property="og:locale" content="es_AR">
+<meta property="og:title" content="WIDE WEAR — Streetwear oversize">
+<meta property="og:description" content="Indumentaria urbana masculina. Oversize, urbano, minimal. Descubrí nuestra primera colección.">
+<meta property="og:url" content="https://widewear.github.io/WIDE-WEAR/">
+<meta property="og:image" content="https://widewear.github.io/WIDE-WEAR/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Caprasimo&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Concepto: tienda de calle con maquetación comercial clara. Bloques que alternan crudo, blanco y negro, titulares condensados, filetes finos y una textura de papel apenas visible. */
 :root{
@@ -26,7 +40,6 @@
 --accent:#4A4A4A; --accent-text:#4A4A4A;
 --grain-opacity:.06; --grain-blend:multiply; color-scheme:light;
 --display:"Bebas Neue","Oswald","Arial Narrow",Impact,sans-serif;
---cooper:"Caprasimo","Cooper Black","Cooper Std",Georgia,serif;
 --sans:"Helvetica Neue","Inter",Helvetica,Arial,sans-serif;
 }
 *{box-sizing:border-box}
@@ -558,7 +571,7 @@ const CONFIG = {
   /* NAVEGACIÓN — [ruta, texto]. */
   nav: [["inicio","Inicio"],["shop","Tienda"],["coleccion","Colección"],["nosotros","Nosotros"],["contacto","Contacto"]],
 
-  /* PRECIOS Y PRODUCTOS: viven en catalog.json (los lee la tienda y el servidor). Acá sólo se cargan al iniciar. */
+  /* PRECIOS Y PRODUCTOS: llegan de la Edge Function de Supabase (rapid-handler/catalog), que combina catalog.json del repo (precio de lista, promo) con la base de datos. Acá sólo se cargan al iniciar. */
   pricing: { list: 0, promoPercent: 0, promoMethods: [], maxPerLine: 10 },
   promo: {
     active: true,
@@ -595,7 +608,7 @@ const CONFIG = {
     devoluciones: { title: "Devoluciones", text: "" }
   },
 
-  products: [],   // se carga desde catalog.json; las cantidades de stock se manejan en /admin.html
+  products: [],   // se carga desde rapid-handler/catalog; las cantidades de stock se manejan en /admin.html
 
   /* FOTOS DE CAMPAÑA — vacío = espacio preparado. */
   campaign: { hero: "", collection: "" }
@@ -692,11 +705,12 @@ const fmt = n => "$" + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".
 const P = CONFIG.pricing;
 const star = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0c1 7 5 11 12 12-7 1-11 5-12 12-1-7-5-11-12-12 7-1 11-5 12-12z"/></svg>';
 const STORE_KEY = "widewear.cart.v1";
+const ORDER_KEY = "widewear.lastOrder.v1";   // sessionStorage: dura mientras la pestaña siga abierta
 const SIZE_ORDER = ["XS","S","M","L","XL","XXL"];
 
 const state = { galleryIndex: 0, cart: [], pay: CONFIG.defaultPayment, delivery: CONFIG.deliveryMethods[0].id, sel: {}, shop: {color:"", size:"", stock:false}, lastOrder: null, lastFocus: null };
 
-/* ---- catálogo (catalog.json) y stock (/api/stock) ---- */
+/* ---- catálogo (rapid-handler/catalog) y stock (rapid-handler/stock) ---- */
 async function loadCatalog(){
   const r = await fetch(`${SUPABASE_URL}/functions/v1/rapid-handler/catalog`, { cache: "no-store", headers:{apikey:SUPABASE_PUBLIC_KEY} });
   if (!r.ok) throw new Error("catalog");
@@ -790,7 +804,7 @@ async function loadStock(){
   }
 }
 
-/* ---- precios (una sola fuente: catalog.json) ---- */
+/* ---- precios (misma fórmula que el servidor, que es quien decide el total) ---- */
 const method = id => CONFIG.paymentMethods.find(m => m.id === id) || CONFIG.paymentMethods[0];
 const listPrice = p => (p && typeof p.price === "number") ? p.price : P.list;
 const hasPromo = id => CONFIG.promo.active && P.promoMethods.includes(id);
@@ -814,6 +828,10 @@ function loadCart(){
       if (d.delivery && CONFIG.deliveryMethods.some(m => m.id === d.delivery)) state.delivery = d.delivery;
     }
   } catch(e){}
+}
+function saveLastOrder(){ try { sessionStorage.setItem(ORDER_KEY, JSON.stringify(state.lastOrder)); } catch(e){} }
+function loadLastOrder(){
+  try { const o = JSON.parse(sessionStorage.getItem(ORDER_KEY) || "null"); if (o && o.id && o.result) state.lastOrder = o; } catch(e){}
 }
 function addToCart(slug, color, size, qty){
   const k = state.cart.find(i => i.slug===slug && i.color===color && i.size===size);
@@ -1118,8 +1136,8 @@ function viewCheckout(){
             <div class="field"><label for="f-mail">Correo electrónico</label><input id="f-mail" name="mail" type="email" autocomplete="email" required><span class="err" data-err="mail"></span></div>
             <div class="field"><label for="f-prov">Provincia</label><select id="f-prov" name="prov" autocomplete="address-level1" required><option value="">Elegí una provincia</option>${PROVINCIAS.map(p=>`<option>${p}</option>`).join("")}</select><span class="err" data-err="prov"></span></div>
             <div class="field"><label for="f-loc">Localidad</label><input id="f-loc" name="loc" autocomplete="address-level2" required><span class="err" data-err="loc"></span></div>
-            <div class="field"><label for="f-dir">Dirección</label><input id="f-dir" name="dir" autocomplete="street-address" required><span class="err" data-err="dir"></span></div>
-            <div class="field"><label for="f-cp">Código postal</label><input id="f-cp" name="cp" inputmode="text" autocomplete="postal-code" required><span class="err" data-err="cp"></span></div>
+            <div class="field" data-ship><label for="f-dir">Dirección</label><input id="f-dir" name="dir" autocomplete="street-address" required><span class="err" data-err="dir"></span></div>
+            <div class="field" data-ship><label for="f-cp">Código postal</label><input id="f-cp" name="cp" inputmode="text" autocomplete="postal-code" required><span class="err" data-err="cp"></span></div>
           </div>
         </fieldset>
         <fieldset style="margin-bottom:32px"><legend>Método de entrega</legend>
@@ -1137,7 +1155,16 @@ function viewCheckout(){
   </div></div>`;
 }
 
+const PICKUP_DIR = "Retira en persona", PICKUP_CP = "0000";
 function waText(o){ return "Hola! Quiero confirmar este pedido de WIDE WEAR:\n\n" + orderText(o); }
+
+/* Con retiro no hace falta dirección ni código postal: se ocultan y no se validan. */
+const isPickup = () => state.delivery === "retiro";
+function syncShipFields(){ $$("[data-ship]").forEach(el => el.hidden = isPickup()); }
+function addressLine(o){
+  const c = o.customer || {};
+  return o.delivery?.id === "retiro" ? `${c.loc || ""}, ${c.prov || ""}` : `${c.dir || ""}, ${c.loc || ""}, ${c.prov || ""} (CP ${c.cp || ""})`;
+}
 
 function viewOrder(){
   const o = state.lastOrder;
@@ -1213,7 +1240,7 @@ function orderText(o){
   L.push(
     c.nombre || "",
     `Tel: ${c.tel || ""} · ${c.mail || ""}`,
-    `${c.dir || ""}, ${c.loc || ""}, ${c.prov || ""} (CP ${c.cp || ""})`
+    addressLine(o)
   );
 
   return L.join("\n");
@@ -1272,7 +1299,7 @@ function renderRoute(keepScroll){
   else if (r.startsWith("producto-")) { html = viewProduct(r.slice(9)); after = fillPdpOptions; }
   else if (r === "nosotros") html = viewNosotros();
   else if (r === "contacto") html = viewContacto();
-  else if (r === "finalizar") html = viewCheckout();
+  else if (r === "finalizar") { html = viewCheckout(); after = syncShipFields; }
   else if (r === "pedido") html = viewOrder();
   else if (["envios","pagos","cambios","devoluciones"].includes(r)) html = viewInfo();
   else html = viewNotFound();
@@ -1372,7 +1399,7 @@ $("#sInput").addEventListener("input", e => {
 document.addEventListener("change", e => {
   if (e.target.id === "fStock") { state.shop.stock = e.target.checked; return fillShop(); }
   if (e.target.name === "pay") { state.pay = e.target.value; saveCart(); renderCart(); $("#coSum").innerHTML = sumHTML(); }
-  if (e.target.name === "delivery") { state.delivery = e.target.value; saveCart(); $("#coSum").innerHTML = sumHTML(); }
+  if (e.target.name === "delivery") { state.delivery = e.target.value; saveCart(); syncShipFields(); $("#coSum").innerHTML = sumHTML(); }
 });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") closeAll();
@@ -1391,14 +1418,15 @@ document.addEventListener("submit", async e => {
     mail: /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(v("mail")) || "Ingresá un correo válido.",
     prov: !!v("prov") || "Elegí una provincia.",
     loc: v("loc").length >= 2 || "Ingresá tu localidad.",
-    dir: v("dir").length >= 4 || "Ingresá tu dirección.",
-    cp: /^[A-Za-z0-9 ]{4,8}$/.test(v("cp")) || "Ingresá un código postal válido."
+    dir: isPickup() || v("dir").length >= 4 || "Ingresá tu dirección.",
+    cp: isPickup() || /^[A-Za-z0-9 ]{4,8}$/.test(v("cp")) || "Ingresá un código postal válido."
   };
   let first = null;
   Object.entries(rules).forEach(([k, r]) => { const bad = r !== true; $(`[data-err=${k}]`, f).textContent = bad ? r : ""; f.elements[k].setAttribute("aria-invalid", bad ? "true" : "false"); if (bad && !first) first = f.elements[k]; });
   if (first) { first.focus(); return; }
   const t = totals(), m = method(state.pay), d = CONFIG.deliveryMethods.find(x => x.id === state.delivery);
-  const customer = { nombre:v("nombre"), tel:v("tel"), mail:v("mail"), prov:v("prov"), loc:v("loc"), dir:v("dir"), cp:v("cp") };
+  const customer = { nombre:v("nombre"), tel:v("tel"), mail:v("mail"), prov:v("prov"), loc:v("loc"),
+    dir: isPickup() ? PICKUP_DIR : v("dir"), cp: isPickup() ? PICKUP_CP : v("cp") };   // el servidor exige ambos campos
   const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "Enviando…";
   const res = await INTEGRATIONS.processOrder({
     customer, delivery: d.id, payment: m.id, website: f.elements.website.value,
@@ -1419,7 +1447,7 @@ document.addEventListener("submit", async e => {
     totals: { list:t.list, discount:t.discount, total:t.total }
   };
   order.result = { status: res.status };
-  state.lastOrder = order; state.cart = []; saveCart(); renderCart();
+  state.lastOrder = order; saveLastOrder(); state.cart = []; saveCart(); renderCart();
   location.hash = "#pedido";
 });
 let ready = false;
@@ -1432,7 +1460,7 @@ window.addEventListener("hashchange", () => { closeAll(); if (ready) renderRoute
   try { await loadCatalog(); }
   catch (e) { $("#main").innerHTML = `<div class="wrap" style="padding-block:80px"><h1 class="display page-title">Un momento</h1><p class="muted" style="margin:14px 0 24px">No pudimos cargar la tienda. Revisá tu conexión e intentá de nuevo.</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button></div>`; return; }
   await loadStock();
-  loadCart(); renderCart(); ready = true; renderRoute();
+  loadCart(); loadLastOrder(); renderCart(); ready = true; renderRoute();
 })();
 </script>
 </body>

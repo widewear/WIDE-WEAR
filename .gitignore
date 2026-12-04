@@ -1,0 +1,5 @@
+.env
+.env.*
+supabase/.temp/
+backups/
+acceso-admin.txt

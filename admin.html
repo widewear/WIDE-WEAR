@@ -136,6 +136,7 @@ input[type=email],
 input[type=password],
 input[type=text],
 input[type=number],
+input[type=date],
 textarea {
 width:100%;
 min-height:46px;
@@ -455,7 +456,27 @@ table.t {width:100%;border-collapse:collapse;background:var(--surface);border:1p
 .mp-state b {color:var(--fg)}
 .radios {display:flex;flex-direction:column;gap:10px}
 .copy {font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;word-break:break-all;background:var(--bg);border:1px solid var(--soft);padding:8px 10px;margin:0}
-#viewMp,#viewPay {padding-bottom:20px}
+#viewMp,#viewPay,#viewVisits {padding-bottom:20px}
+.sum .bad b {color:var(--red)}
+.t .btn {min-height:30px;padding:0 10px;font-size:.6rem}
+.form.box {border:1px solid var(--line);background:var(--surface)}
+.exp-grid {display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:700px) {.exp-grid {grid-template-columns:150px 170px 1fr 150px}}
+
+/* Gráfico de visitantes por día: una sola serie, barras finas apoyadas en la base. */
+.chart {background:var(--surface);border:1px solid var(--line);padding:14px}
+.chart-tip {min-height:1.4em;font-size:.8rem;margin:0 0 10px;color:var(--muted)}
+.chart-tip b {color:var(--fg)}
+.plot {display:flex;gap:10px}
+.plot .axis {display:flex;flex-direction:column;justify-content:space-between;font-size:.68rem;color:var(--muted);text-align:right;min-width:22px;font-variant-numeric:tabular-nums}
+.bars {flex:1;display:flex;align-items:flex-end;gap:2px;height:180px;border-bottom:1px solid var(--soft);border-top:1px dashed var(--soft);min-width:0}
+.bars.dense {gap:1px}
+.vbar {flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;background:none;border:0;padding:0;cursor:default}
+.vbar i {display:block;width:100%;background:var(--fg);border-radius:4px 4px 0 0}
+.bars.dense .vbar i {border-radius:2px 2px 0 0}
+.vbar:hover i,.vbar:focus-visible i {background:var(--blue)}
+.vbar:focus-visible {outline:2px solid var(--blue);outline-offset:1px}
+.xaxis {display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin:6px 0 0 32px}
 </style>
 </head>
 
@@ -498,7 +519,8 @@ table.t {width:100%;border-collapse:collapse;background:var(--surface);border:1p
 <div class="tabs" role="tablist">
 <button class="tab" role="tab" id="tabStock" aria-selected="true" type="button">Modelos y stock</button>
 <button class="tab" role="tab" id="tabOrders" aria-selected="false" type="button">Pedidos</button>
-<button class="tab" role="tab" id="tabPay" aria-selected="false" type="button">Pagos</button>
+<button class="tab" role="tab" id="tabPay" aria-selected="false" type="button">Finanzas</button>
+<button class="tab" role="tab" id="tabVisits" aria-selected="false" type="button">Visitas</button>
 <button class="tab" role="tab" id="tabContent" aria-selected="false" type="button">Contenido</button>
 <button class="tab" role="tab" id="tabMp" aria-selected="false" type="button">Mercado Pago</button>
 </div>
@@ -506,6 +528,7 @@ table.t {width:100%;border-collapse:collapse;background:var(--surface);border:1p
 <div id="viewStock"></div>
 <div id="viewOrders" hidden></div>
 <div id="viewPay" hidden></div>
+<div id="viewVisits" hidden></div>
 <div id="viewContent" hidden></div>
 <div id="viewMp" hidden></div>
 </section>
@@ -548,7 +571,10 @@ let cancelAsk = null;
 let contentDirty = false;        // hay cambios sin guardar en la pestaña Contenido
 let mpDirty = false;             // hay credenciales escritas y sin guardar en la pestaña Mercado Pago
 let refundAsk = null;            // pedido cuya devolución espera confirmación
-let payRange = "all";            // período de la pestaña Pagos
+let payRange = "all";            // período de la pestaña Finanzas
+let expAsk = null;               // gasto cuyo borrado espera confirmación
+let visitDays = 30;              // período de la pestaña Visitas
+let visits = null;               // resumen de visitas; se pide al abrir la pestaña
 
 function toast(message) {
   const t = $("#toast");
@@ -679,6 +705,7 @@ function productHTML(p, soldBy) {
     <form class="form" data-model>
       <div class="grid2">
         <div><label for="pr-${esc(p.slug)}">Precio de lista</label><input id="pr-${esc(p.slug)}" name="price" type="number" min="1" max="100000000" value="${p.price}" required></div>
+        <div><label for="co-${esc(p.slug)}">Costo de proveedor por prenda</label><input id="co-${esc(p.slug)}" name="cost" type="number" min="0" max="100000000" value="${p.cost ?? ""}" placeholder="Sin cargar"></div>
         <div><label>Colores</label><p class="colors">${p.colors.map(c => `<span><i style="background:${esc(c.hex)}"></i>${esc(c.name)}</span>`).join("") || "Sin colores"}</p></div>
       </div>
       <div><label for="de-${esc(p.slug)}">Descripción</label><textarea id="de-${esc(p.slug)}" name="description" maxlength="1000" rows="3">${esc(p.description)}</textarea></div>
@@ -836,9 +863,12 @@ function renderOrders() {
     + (list.length ? list.map(orderHTML).join("") : `<div class="empty">No hay pedidos en esta vista.</div>`);
 }
 
-/* ---------- pagos ---------- */
+/* ---------- finanzas ---------- */
 
 const RANGES = [["all", "Todo"], ["month", "Este mes"], ["d30", "Últimos 30 días"], ["year", "Este año"]];
+const EXPENSE_CATS = { mercaderia: "Mercadería", publicidad: "Publicidad", envios: "Envíos", packaging: "Packaging", comisiones: "Comisiones", otros: "Otros" };
+const localDay = (d = new Date()) => d.toLocaleDateString("sv");          // AAAA-MM-DD en hora local
+const monthLabel = key => new Date(Math.floor(key / 100), key % 100, 1).toLocaleDateString("es-AR", { month: "long", year: "numeric" });
 
 function rangeStart(range) {
   const now = new Date();
@@ -848,66 +878,209 @@ function rangeStart(range) {
   return new Date(0);
 }
 
-/** Números de la pestaña Pagos. Los pedidos de prueba de Mercado Pago no son plata real y quedan afuera. */
-function payStats(orders, range) {
+/**
+ * Números de la pestaña Finanzas.
+ * Ganancia = ventas cobradas − costo de proveedor de lo vendido − gastos. Las compras de mercadería no se
+ * restan de nuevo: su costo ya entra, prenda por prenda, cuando se vende. Los pedidos de prueba de
+ * Mercado Pago no son plata real y quedan afuera.
+ */
+function finStats(range) {
   const from = rangeStart(range);
-  const inRange = orders.filter(o => new Date(o.createdAt) >= from);
+  const inRange = data.orders.filter(o => new Date(o.createdAt) >= from);
   const real = inRange.filter(o => mpMode(o) !== "test");
-  const total = list => list.reduce((a, o) => a + (Number(o.totals?.total) || 0), 0);
-  const units = list => list.reduce((a, o) => a + (o.items || []).reduce((b, i) => b + i.qty, 0), 0);
+  const money = o => Number(o.totals?.total) || 0;
+  const total = list => list.reduce((a, o) => a + money(o), 0);
+  const unitsOf = o => (o.items || []).reduce((b, i) => b + i.qty, 0);
+  const costBySlug = Object.fromEntries(data.products.map(p => [p.slug, p.cost]));
+  const noCost = new Set();
+  const itemCost = i => { const c = costBySlug[i.slug]; if (c == null) { noCost.add(i.name); return 0; } return c * i.qty; };
+  const costOf = o => (o.items || []).reduce((a, i) => a + itemCost(i), 0);
+
   const paid = real.filter(o => o.status === "pagado" || o.status === "entregado");
   const due = real.filter(o => o.status === "pendiente" || o.status === "confirmado");
   const held = real.filter(mpHeld);
   const refunded = real.filter(mpRefunded);
+  const expenses = (data.expenses || []).filter(e => new Date(e.date + "T00:00:00") >= from);
+  const running = expenses.filter(e => e.category !== "mercaderia");        // gastos que no son mercadería
+  const sum = list => list.reduce((a, e) => a + e.amount, 0);
 
-  const group = (rows, keyOf) => {
-    const m = new Map();
-    rows.forEach(r => { const [key, label] = keyOf(r); const g = m.get(key) || { label, orders: 0, units: 0, total: 0 }; r.add(g); m.set(key, g); });
-    return [...m.entries()];
-  };
-  const byMethod = group(paid.map(o => ({ o, add: g => { g.orders++; g.total += Number(o.totals?.total) || 0; } })), r => [r.o.payment?.id || "?", r.o.payment?.label || "Sin dato"])
-    .map(([, g]) => g).sort((a, b) => b.total - a.total);
-  const byModel = group(paid.flatMap(o => (o.items || []).map(i => ({ i, add: g => { g.units += i.qty; g.total += Number(i.subtotal) || 0; } }))), r => [r.i.slug || r.i.name, r.i.name])
-    .map(([, g]) => g).sort((a, b) => b.total - a.total);
-  const byMonth = group(paid.map(o => ({ o, add: g => { g.orders++; g.units += (o.items || []).reduce((b, i) => b + i.qty, 0); g.total += Number(o.totals?.total) || 0; } })), r => {
-    const d = new Date(r.o.createdAt);
-    return [d.getFullYear() * 100 + d.getMonth(), d.toLocaleDateString("es-AR", { month: "long", year: "numeric" })];
-  }).sort((a, b) => b[0] - a[0]).map(([, g]) => g);
+  const bucket = () => ({ orders: 0, units: 0, sales: 0, cost: 0, expenses: 0 });
+  const add = (map, key, label, fill) => { const g = map.get(key) || { label, ...bucket() }; fill(g); map.set(key, g); };
+  const monthKey = d => d.getFullYear() * 100 + d.getMonth();
+
+  const months = new Map(), methods = new Map(), models = new Map(), cats = new Map();
+  paid.forEach(o => {
+    const cost = costOf(o), d = new Date(o.createdAt);
+    add(months, monthKey(d), "", g => { g.orders++; g.units += unitsOf(o); g.sales += money(o); g.cost += cost; });
+    add(methods, o.payment?.id || "?", o.payment?.label || "Sin dato", g => { g.orders++; g.sales += money(o); });
+    (o.items || []).forEach(i => add(models, i.slug || i.name, i.name, g => { g.units += i.qty; g.sales += Number(i.subtotal) || 0; g.cost += itemCost(i); }));
+  });
+  running.forEach(e => add(months, monthKey(new Date(e.date + "T00:00:00")), "", g => { g.expenses += e.amount; }));
+  expenses.forEach(e => add(cats, e.category, EXPENSE_CATS[e.category] || e.category, g => { g.orders++; g.expenses += e.amount; }));
+
+  const sales = total(paid), cost = paid.reduce((a, o) => a + costOf(o), 0), spent = sum(running);
+  const stock = data.variants.reduce((a, v) => {
+    const p = data.products.find(x => x.slug === v.slug);
+    return { units: a.units + v.qty, cost: a.cost + v.qty * (p?.cost || 0), retail: a.retail + v.qty * (p?.price || 0) };
+  }, { units: 0, cost: 0, retail: 0 });
 
   return {
-    collected: total(paid), paidCount: paid.length, average: paid.length ? total(paid) / paid.length : 0, units: units(paid),
+    sales, cost, spent, profit: sales - cost - spent, margin: sales ? (sales - cost - spent) / sales : null,
+    paidCount: paid.length, average: paid.length ? sales / paid.length : 0, units: paid.reduce((a, o) => a + unitsOf(o), 0),
     due: total(due), dueCount: due.length, held: total(held), heldCount: held.length,
-    refunded: refunded.reduce((a, o) => a + (Number(o.payment?.mp_refunded_amount) || Number(o.totals?.total) || 0), 0), refundedCount: refunded.length,
+    refunded: refunded.reduce((a, o) => a + (Number(o.payment?.mp_refunded_amount) || money(o)), 0), refundedCount: refunded.length,
     cancelled: real.filter(o => o.status === "cancelado").length, orders: real.length, tests: inRange.length - real.length,
-    byMethod, byModel, byMonth,
+    merchandise: sum(expenses.filter(e => e.category === "mercaderia")), stock,
+    noCost: [...noCost], modelsNoCost: data.products.filter(p => p.active && p.cost == null).map(p => p.name),
+    byMonth: [...months.entries()].sort((a, b) => b[0] - a[0]).map(([key, g]) => ({ ...g, label: monthLabel(key) })),
+    byMethod: [...methods.values()].sort((a, b) => b.sales - a.sales),
+    byModel: [...models.values()].sort((a, b) => b.sales - a.sales),
+    byCategory: [...cats.values()].sort((a, b) => b.expenses - a.expenses),
+    history: paid.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map(o => ({ o, cost: costOf(o) })),
+    expenses,
   };
 }
 
+const tile = (value, label, cls = "") => `<div class="${cls}"><b>${value}</b><span>${label}</span></div>`;
+/** Tabla simple: head es [título, esNúmero]; las celdas ya vienen escapadas. */
+const tableHTML = (title, head, rows, empty) => (title ? `<h2 class="sec-t">${title}</h2>` : "") + (rows.length
+  ? `<div class="t-wrap"><table class="t"><thead><tr>${head.map(([h, n]) => `<th${n ? ' class="n"' : ""} scope="col">${h}</th>`).join("")}</tr></thead>
+      <tbody>${rows.map(r => `<tr>${r.map((c, k) => `<td${head[k][1] ? ' class="n"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+  : `<p class="note">${empty}</p>`);
+
 function renderPay() {
-  const s = payStats(data.orders, payRange);
-  const tile = (value, label, cls = "") => `<div class="${cls}"><b>${value}</b><span>${label}</span></div>`;
-  const table = (title, head, rows) => `<h2 class="sec-t">${title}</h2>` + (rows.length
-    ? `<div class="t-wrap"><table class="t"><thead><tr>${head.map(([h, n]) => `<th${n ? ' class="n"' : ""} scope="col">${h}</th>`).join("")}</tr></thead>
-        <tbody>${rows.map(r => `<tr>${r.map((c, k) => `<td${head[k][1] ? ' class="n"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
-    : `<p class="note">Todavía no hay ventas cobradas en este período.</p>`);
-  const share = n => s.collected ? Math.round(n / s.collected * 100) + "%" : "–";
+  const s = finStats(payRange);
+  const noSales = "Todavía no hay ventas cobradas en este período.";
+  const pct = n => n == null ? "–" : Math.round(n * 100) + "%";
+  const share = n => s.sales ? Math.round(n / s.sales * 100) + "%" : "–";
+  const signed = n => (n < 0 ? "−" : "") + fmt(Math.abs(n));
+  const gain = g => signed(g.sales - g.cost - (g.expenses || 0));
+  const notes = [
+    "Ganancia = ventas cobradas (pedidos en Pagado o Entregado) − costo de proveedor de lo vendido − gastos. Las compras de mercadería no se restan otra vez: su costo ya cuenta cuando la prenda se vende.",
+    s.noCost.length ? `<b>Falta el costo de proveedor de ${esc(s.noCost.join(", "))}</b>: sus ventas figuran con costo cero. Cargalo en Modelos y stock.` : "",
+    !s.noCost.length && s.modelsNoCost.length ? `Sin costo de proveedor cargado: ${esc(s.modelsNoCost.join(", "))}.` : "",
+    s.heldCount ? "Hay pagos de pedidos cancelados que siguen en Mercado Pago: devolvelos desde la pestaña Pedidos." : "",
+    s.tests ? `No se ${s.tests === 1 ? "cuenta 1 pedido" : `cuentan ${s.tests} pedidos`} de prueba de Mercado Pago.` : "",
+    data.orders.length >= 300 ? "Se consideran los últimos 300 pedidos." : "",
+  ].filter(Boolean);
 
   $("#viewPay").innerHTML = `
     <div class="chips">${RANGES.map(([id, label]) => `<button class="chip" type="button" data-range="${id}" aria-pressed="${payRange === id}">${label}</button>`).join("")}</div>
+
+    <h2 class="sec-t" style="margin-top:0">Resultado</h2>
     <div class="sum stats">
-      ${tile(fmt(s.collected), "Recaudado")}
+      ${tile(fmt(s.sales), "Ventas cobradas")}
+      ${tile(fmt(s.cost), "Costo de lo vendido")}
+      ${tile(fmt(s.spent), "Gastos")}
+      ${tile(signed(s.profit), `Ganancia (${pct(s.margin)} de las ventas)`, s.profit < 0 ? "bad" : "")}
+    </div>
+    ${notes.map(n => `<p class="note" style="margin-bottom:6px">${n}</p>`).join("")}
+
+    <h2 class="sec-t">Ventas y cobros</h2>
+    <div class="sum stats">
       ${tile(s.paidCount, "Pedidos cobrados")}
       ${tile(fmt(s.average), "Ticket promedio")}
       ${tile(s.units, "Unidades vendidas")}
+      ${tile(`${s.cancelled} de ${s.orders}`, "Pedidos cancelados")}
       ${tile(fmt(s.due), `Por cobrar (${s.dueCount})`)}
       ${tile(fmt(s.held), `Retenido en Mercado Pago (${s.heldCount})`, s.heldCount ? "alert" : "")}
       ${tile(fmt(s.refunded), `Devuelto (${s.refundedCount})`)}
-      ${tile(`${s.cancelled} de ${s.orders}`, "Pedidos cancelados")}
     </div>
-    <p class="note">Recaudado suma los pedidos en estado Pagado o Entregado. ${s.heldCount ? "Hay pagos de pedidos cancelados que siguen en Mercado Pago: devolvelos desde la pestaña Pedidos. " : ""}${s.tests ? `No se ${s.tests === 1 ? "cuenta 1 pedido" : `cuentan ${s.tests} pedidos`} de prueba de Mercado Pago. ` : ""}${data.orders.length >= 300 ? "Se consideran los últimos 300 pedidos." : ""}</p>
-    ${table("Por medio de pago", [["Medio", 0], ["Pedidos", 1], ["Total", 1], ["Parte", 1]], s.byMethod.map(g => [esc(g.label), g.orders, fmt(g.total), share(g.total)]))}
-    ${table("Por modelo", [["Modelo", 0], ["Unidades", 1], ["Total", 1], ["Parte", 1]], s.byModel.map(g => [esc(g.label), g.units, fmt(g.total), share(g.total)]))}
-    ${table("Por mes", [["Mes", 0], ["Pedidos", 1], ["Unidades", 1], ["Total", 1]], s.byMonth.map(g => [esc(g.label), g.orders, g.units, fmt(g.total)]))}`;
+
+    <h2 class="sec-t">Mercadería</h2>
+    <div class="sum stats">
+      ${tile(fmt(s.merchandise), "Compras de mercadería")}
+      ${tile(s.stock.units, "Prendas en stock")}
+      ${tile(fmt(s.stock.cost), "Stock a costo")}
+      ${tile(fmt(s.stock.retail), "Stock a precio de lista")}
+    </div>
+    <p class="note">Compras de mercadería suma los gastos de esa categoría en el período. El stock es el de hoy.</p>
+
+    ${tableHTML("Por mes", [["Mes", 0], ["Pedidos", 1], ["Unidades", 1], ["Ventas", 1], ["Costo", 1], ["Gastos", 1], ["Ganancia", 1]],
+      s.byMonth.map(g => [esc(g.label), g.orders, g.units, fmt(g.sales), fmt(g.cost), fmt(g.expenses), gain(g)]), "Todavía no hay ventas ni gastos en este período.")}
+    ${tableHTML("Por modelo", [["Modelo", 0], ["Unidades", 1], ["Ventas", 1], ["Costo", 1], ["Ganancia", 1], ["Parte", 1]],
+      s.byModel.map(g => [esc(g.label), g.units, fmt(g.sales), fmt(g.cost), gain(g), share(g.sales)]), noSales)}
+    ${tableHTML("Por medio de pago", [["Medio", 0], ["Pedidos", 1], ["Ventas", 1], ["Parte", 1]],
+      s.byMethod.map(g => [esc(g.label), g.orders, fmt(g.sales), share(g.sales)]), noSales)}
+    ${tableHTML("Historial de ventas", [["Fecha", 0], ["Pedido", 0], ["Productos", 0], ["Medio", 0], ["Venta", 1], ["Costo", 1], ["Ganancia", 1]],
+      s.history.slice(0, 100).map(({ o, cost }) => [new Date(o.createdAt).toLocaleDateString("es-AR"), esc(o.id), esc((o.items || []).map(i => `${i.name} × ${i.qty}`).join(", ")), esc(o.payment?.label || ""), fmt(o.totals?.total), fmt(cost), signed((Number(o.totals?.total) || 0) - cost)]), noSales)}
+    ${s.history.length > 100 ? `<p class="note">Se muestran las últimas 100 ventas de ${s.history.length}.</p>` : ""}
+
+    <h2 class="sec-t">Gastos</h2>
+    <form class="form box" id="expenseForm" novalidate>
+      <div class="exp-grid">
+        <div><label for="ex-date">Fecha</label><input id="ex-date" name="date" type="date" value="${localDay()}" max="${localDay()}" required></div>
+        <div><label for="ex-cat">Categoría</label><select id="ex-cat" name="category">${Object.entries(EXPENSE_CATS).map(([id, label]) => `<option value="${id}">${label}</option>`).join("")}</select></div>
+        <div><label for="ex-desc">Detalle</label><input id="ex-desc" name="description" type="text" maxlength="200" placeholder="Ej.: 10 remeras a Plakito, anuncio de Instagram"></div>
+        <div><label for="ex-amount">Monto ($)</label><input id="ex-amount" name="amount" type="number" min="1" step="1" required></div>
+      </div>
+      <div class="err" role="alert"></div>
+      <div class="acts"><button class="btn" type="submit">Registrar gasto</button></div>
+    </form>
+    ${tableHTML("", [["Categoría", 0], ["Cantidad", 1], ["Total", 1]], s.byCategory.map(g => [esc(g.label), g.orders, fmt(g.expenses)]), "Todavía no hay gastos cargados en este período.")}
+    ${s.expenses.length ? tableHTML("Detalle de gastos", [["Fecha", 0], ["Categoría", 0], ["Detalle", 0], ["Monto", 1], ["", 1]],
+      s.expenses.slice(0, 200).map(e => [new Date(e.date + "T00:00:00").toLocaleDateString("es-AR"), esc(EXPENSE_CATS[e.category] || e.category), esc(e.description), fmt(e.amount),
+        `<button class="btn ${expAsk === e.id ? "danger" : "ghost"}" type="button" data-exp="${esc(e.id)}">${expAsk === e.id ? "Confirmar" : "Borrar"}</button>`]), "") : ""}`;
+}
+
+/* ---------- visitas ---------- */
+
+async function loadVisits() {
+  $("#viewVisits").innerHTML = `<div class="empty">Cargando visitas…</div>`;
+  const ok = await run(async () => { visits = await api(`visits?days=${visitDays}`); });
+  if (ok) renderVisits(); else $("#viewVisits").innerHTML = `<div class="empty">No se pudieron cargar las visitas.</div>`;
+}
+
+function renderVisits() {
+  const v = visits, days = v.days || [];
+  const max = Math.max(1, ...days.map(d => d.visitors));
+  const dayText = (iso, opts) => new Date(iso + "T00:00:00").toLocaleDateString("es-AR", opts);
+  const f = v.funnel || {};
+  const of = n => f.visitors ? Math.round(n / f.visitors * 100) + "%" : "–";
+  const name = slug => data.products.find(p => p.slug === slug)?.name || slug;
+  const nothing = "Todavía no hay visitas registradas en este período.";
+
+  $("#viewVisits").innerHTML = `
+    <div class="chips">${[7, 30, 90].map(n => `<button class="chip" type="button" data-days="${n}" aria-pressed="${visitDays === n}">Últimos ${n} días</button>`).join("")}</div>
+    <div class="sum stats">
+      ${tile(v.today ?? 0, "Visitantes hoy")}
+      ${tile(v.visitors ?? 0, "Visitantes en el período")}
+      ${tile(v.views ?? 0, "Páginas vistas")}
+      ${tile(f.visitors ? (f.orders / f.visitors * 100).toFixed(1).replace(".", ",") + "%" : "–", "Visitantes que compran")}
+    </div>
+
+    <h2 class="sec-t">Visitantes por día</h2>
+    <div class="chart">
+      <p class="chart-tip" id="visitTip" aria-live="polite">Pasá el cursor por una barra para ver el día.</p>
+      <div class="plot">
+        <div class="axis" aria-hidden="true"><span>${max}</span><span>0</span></div>
+        <div class="bars ${days.length > 45 ? "dense" : ""}" role="img" aria-label="Visitantes por día en los últimos ${visitDays} días. Máximo: ${max}.">
+          ${days.map((d, k) => `<button class="vbar" type="button" data-bar="${k}" title="${esc(dayText(d.day, { day: "numeric", month: "short" }))}: ${d.visitors}"><i style="height:${d.visitors ? Math.max(2, d.visitors / max * 100) : 0}%"></i></button>`).join("")}
+        </div>
+      </div>
+      <div class="xaxis" aria-hidden="true"><span>${days.length ? dayText(days[0].day, { day: "numeric", month: "short" }) : ""}</span><span>${days.length ? dayText(days[days.length - 1].day, { day: "numeric", month: "short" }) : ""}</span></div>
+    </div>
+    <details class="sub" style="margin-top:8px"><summary>Ver los días en tabla</summary>
+      ${tableHTML("", [["Día", 0], ["Visitantes", 1], ["Páginas vistas", 1]], days.slice().reverse().map(d => [esc(dayText(d.day, { weekday: "short", day: "numeric", month: "short" })), d.visitors, d.views]), nothing)}
+    </details>
+
+    ${tableHTML("Del ingreso a la compra", [["Etapa", 0], ["Visitantes", 1], ["Del total", 1]], f.visitors ? [
+      ["Entraron a la tienda", f.visitors, "100%"], ["Vieron un producto", f.product, of(f.product)], ["Agregaron al carrito", f.cart, of(f.cart)],
+      ["Llegaron a finalizar la compra", f.checkout, of(f.checkout)], ["Pedidos hechos", f.orders, of(f.orders)]] : [], nothing)}
+    ${tableHTML("Productos más vistos", [["Modelo", 0], ["Vistas", 1], ["Visitantes", 1]], (v.products || []).map(p => [esc(name(p.slug)), p.views, p.visitors]), nothing)}
+    ${tableHTML("De dónde llegan", [["Origen", 0], ["Visitantes", 1]], (v.referrers || []).map(r => [esc(r.referrer || "Directo o sin dato"), r.visitors]), nothing)}
+    ${tableHTML("Dispositivos", [["Dispositivo", 0], ["Visitantes", 1]], (v.devices || []).map(d => [esc(d.device || "Sin dato"), d.visitors]), nothing)}
+    <p class="note" style="margin-top:14px">Las visitas se cuentan desde el 5/12/2026, sin cookies ni datos personales: un visitante es un navegador en un día. Para que tus propias visitas no cuenten, abrí la tienda una vez con <b>?notrack=1</b> al final de la dirección.</p>`;
+}
+
+document.addEventListener("mouseover", e => showBar(e.target));
+document.addEventListener("focusin", e => showBar(e.target));
+function showBar(target) {
+  const bar = target.closest?.("[data-bar]");
+  const d = bar && visits?.days?.[Number(bar.dataset.bar)];
+  if (!d) return;
+  const dayText = new Date(d.day + "T00:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  $("#visitTip").innerHTML = `<b>${esc(dayText)}</b> · ${d.visitors} ${d.visitors === 1 ? "visitante" : "visitantes"} · ${d.views} ${d.views === 1 ? "página vista" : "páginas vistas"}`;
 }
 
 /* ---------- Mercado Pago ---------- */
@@ -1069,7 +1242,7 @@ async function uploadHero(file) {
 
 /* ---------- eventos ---------- */
 
-const TABS = { tabStock: "viewStock", tabOrders: "viewOrders", tabPay: "viewPay", tabContent: "viewContent", tabMp: "viewMp" };
+const TABS = { tabStock: "viewStock", tabOrders: "viewOrders", tabPay: "viewPay", tabVisits: "viewVisits", tabContent: "viewContent", tabMp: "viewMp" };
 
 document.addEventListener("click", async e => {
   const b = e.target.closest("button");
@@ -1080,10 +1253,17 @@ document.addEventListener("click", async e => {
       $("#" + tab).setAttribute("aria-selected", String(tab === b.id));
       $("#" + view).hidden = tab !== b.id;
     });
+    if (b.id === "tabVisits" && !visits) return loadVisits();
     return;
   }
-  if (b.id === "refresh") { contentDirty = false; mpDirty = false; return run(load, "Actualizado"); }
+  if (b.id === "refresh") { contentDirty = false; mpDirty = false; return run(async () => { await load(); if (visits) await loadVisits(); }, "Actualizado"); }
   if (b.dataset.range) { payRange = b.dataset.range; return renderPay(); }
+  if (b.dataset.days) { visitDays = Number(b.dataset.days); return loadVisits(); }
+  if (b.dataset.exp) {
+    const id = b.dataset.exp;
+    if (expAsk !== id) { expAsk = id; return renderPay(); }             // primer clic: pide confirmación
+    return run(async () => { await api("expense-delete", { id }); expAsk = null; await load(); }, "Gasto borrado");
+  }
   if (b.id === "logout") return logout();
   if (b.dataset.f) { filter = b.dataset.f; return renderOrders(); }
 
@@ -1163,7 +1343,8 @@ document.addEventListener("submit", async e => {
   } else if (f.hasAttribute("data-model")) {
     action = async () => {
       const sizeGuide = checkGuide(textToGuide(String(d.get("guide") ?? ""), String(d.get("guideNote") ?? "").trim()));
-      await api("model-update", { slug, price: Number(d.get("price")), description: d.get("description"), sizeGuide });
+      const cost = String(d.get("cost") ?? "").trim();
+      await api("model-update", { slug, price: Number(d.get("price")), cost: cost === "" ? null : Number(cost), description: d.get("description"), sizeGuide });
       await load();
     };
     ok = "Modelo guardado";
@@ -1173,6 +1354,12 @@ document.addEventListener("submit", async e => {
   } else if (f.id === "contentForm") {
     action = () => saveContent(f);
     ok = "Contenido guardado";
+  } else if (f.id === "expenseForm") {
+    action = async () => {
+      await api("expense", { date: d.get("date"), category: d.get("category"), description: String(d.get("description")).trim(), amount: Number(d.get("amount")) });
+      await load();
+    };
+    ok = "Gasto registrado";
   } else if (f.id === "mpForm") {
     action = () => saveMp(f);
     ok = "Mercado Pago guardado";
@@ -1238,7 +1425,7 @@ $("#login").addEventListener("submit", async e => {
 async function logout(message) {
   try { await sb.auth.signOut(); } catch (err) { console.error("Error al cerrar sesión:", err); }
   data = { variants: [], orders: [], products: [], settings: null };
-  photos = {}; cancelAsk = null; refundAsk = null; contentDirty = false; mpDirty = false;
+  photos = {}; cancelAsk = null; refundAsk = null; expAsk = null; visits = null; $("#viewVisits").innerHTML = ""; contentDirty = false; mpDirty = false;
   $("#viewMp").innerHTML = "";                          // no dejar credenciales a medio escribir en pantalla
   $("#app").hidden = true;
   $("#hdrBtns").hidden = true;

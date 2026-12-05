@@ -777,6 +777,7 @@ function loadLastOrder(){
   try { const o = JSON.parse(sessionStorage.getItem(ORDER_KEY) || "null"); if (o && o.id && o.result) state.lastOrder = o; } catch(e){}
 }
 function addToCart(slug, color, size, qty){
+  track("carrito", slug);
   const k = state.cart.find(i => i.slug===slug && i.color===color && i.size===size);
   if (k) k.qty = Math.min(P.maxPerLine, k.qty + qty); else state.cart.push({slug,color,size,qty:Math.min(P.maxPerLine,qty)});
   saveCart(); renderCart();
@@ -1236,8 +1237,35 @@ function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add
 
 /* ---------- router ---------- */
 function route(){ const h = (location.hash || "#inicio").slice(1); return h || "inicio"; }
+/* ---------- visitas ---------- */
+/* Cuenta páginas vistas para las estadísticas del panel. Sin cookies ni datos personales: el código de
+   visitante es al azar y se renueva cada día. Con ?notrack=1 este navegador deja de contarse (?notrack=0 lo revierte). */
+function track(page, slug){
+  try {
+    if (mpParams.get("notrack") === "1") localStorage.setItem("ww_notrack", "1");
+    if (mpParams.get("notrack") === "0") localStorage.removeItem("ww_notrack");
+    if (localStorage.getItem("ww_notrack") || navigator.webdriver) return;
+    const day = new Date().toLocaleDateString("sv");
+    let v = JSON.parse(localStorage.getItem("ww_visit") || "null");
+    if (!v || v.day !== day) { v = { day, id: crypto.randomUUID() }; localStorage.setItem("ww_visit", JSON.stringify(v)); }
+    let ref = "";
+    try { const host = document.referrer && new URL(document.referrer).hostname; if (host && host !== location.hostname) ref = host; } catch(e){}
+    // Cuerpo de texto plano: el navegador lo envía sin consulta previa (CORS) y no demora la página.
+    fetch(`${API}/visit`, { method:"POST", keepalive:true, body: JSON.stringify({ v:v.id, page, slug:slug || "", ref }) }).catch(() => {});
+  } catch(e){}
+}
+function trackRoute(r){
+  if (r === trackRoute.last) return;                 // la misma página vuelta a dibujar no es otra visita
+  trackRoute.last = r;
+  if (r.startsWith("producto-")) return track("producto", r.slice(9));
+  const page = { inicio:"inicio", shop:"shop", coleccion:"shop", finalizar:"checkout", pedido:"pedido",
+    nosotros:"info", contacto:"info", envios:"info", pagos:"info", cambios:"info", devoluciones:"info" }[r];
+  track(page || "otro");
+}
+
 function renderRoute(keepScroll){
   const r = route(); const main = $("#main"); let html, after;
+  trackRoute(r);
   if (r === "inicio") html = viewHome();
   else if (r === "shop") { html = viewShop(); after = fillShop; }
   else if (r === "coleccion") html = viewColeccion();

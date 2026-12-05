@@ -47,6 +47,12 @@ El modo (apagado, prueba o producción) y las credenciales se cargan en el panel
 - El pedido se crea con código `MP-<uuid>` y descuenta stock antes de pagar. Si el pago no llega, hay que cancelarlo para reponer el stock.
 - `bright-function` recibe el aviso de pago y lo reenvía a `ww-api/mp-webhook`, que valida la firma y marca el pedido como pagado. En el panel, "Verificar pago" hace la misma consulta a mano.
 - Un pedido de Mercado Pago se puede cancelar siempre y pasar a entregado una vez pagado. Si se cancela con el pago acreditado, el panel lo marca como "Pago retenido en Mercado Pago" y ofrece "Devolver pago" (reembolso total).
-- La pestaña **Pagos** del panel suma lo recaudado (pedidos en Pagado o Entregado) y no cuenta los pedidos de prueba.
+
+## Finanzas y visitas
+
+- **Finanzas** (pestaña del panel): ventas cobradas, costo de lo vendido, gastos y ganancia, con tablas por mes, modelo y medio de pago, e historial de ventas. Ganancia = ventas (pedidos en Pagado o Entregado) − costo de proveedor de lo vendido − gastos. No cuenta los pedidos de prueba de Mercado Pago.
+- El **costo de proveedor** de cada prenda se carga en el modelo (`products.cost`) y nunca se envía a la tienda. Se usa el costo actual, también para ventas viejas.
+- Los **gastos** (mercadería, publicidad, envíos, packaging, comisiones, otros) se cargan en Finanzas y viven en la tabla `expenses`. Las compras de mercadería se muestran aparte y no se restan de la ganancia, porque su costo ya cuenta al vender cada prenda.
+- **Visitas** (pestaña del panel): la tienda avisa cada página vista a `ww-api/visit`, que la guarda en la tabla `visits`. No usa cookies ni guarda IP: el visitante es un código al azar que el navegador renueva cada día. Abrir la tienda con `?notrack=1` hace que ese navegador no se cuente.
 
 Si se cambia el backend desde el panel de Supabase, hay que copiar el código a este repositorio: un despliegue desde acá reemplaza lo que esté en línea.

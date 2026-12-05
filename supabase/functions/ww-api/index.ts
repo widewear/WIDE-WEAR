@@ -6,6 +6,7 @@
      POST order                registra un pedido: recalcula precios y descuenta stock
                                con tarjeta y Mercado Pago activo, devuelve el enlace de pago
      POST mp-webhook           aviso de pago de Mercado Pago (llega reenviado por bright-function)
+     POST visit                registra una página vista (sin datos personales)
 
    Administración (sesión de Supabase + fila en admin_users)
      GET  admin/data           modelos, variantes con stock, pedidos y contenido
@@ -20,6 +21,9 @@
      POST admin/mp-sync        consulta a Mercado Pago el pago de un pedido
      POST admin/mp-refund      devuelve el pago de un pedido cancelado
      POST admin/mp             modo (apagado, prueba, producción) y credenciales de Mercado Pago
+     POST admin/expense        registra un gasto (mercadería, publicidad, otros)
+     POST admin/expense-delete borra un gasto
+     GET  admin/visits?days=   resumen de visitas de los últimos 7, 30 o 90 días
 
    Precios, promoción y textos viven en la tabla site_settings; los modelos, en products.
    Las credenciales de Mercado Pago viven en mp_config y nunca salen de esta función. */
@@ -115,13 +119,14 @@ const hasSizeGuide = (g: SizeGuide | null) => !!g && g.columns.length > 0 && g.r
 type Variant = { id: string; color: string; hex: string; size: string; qty: number; active: boolean };
 type Product = {
   id: string; sku: string; slug: string; name: string; description: string; price: number; active: boolean;
+  cost: number | null;                               // costo de proveedor por prenda; nunca se envía a la tienda
   n: string; variants: Variant[];
   sizeGuide: SizeGuide | null;                       // propia del modelo; si no tiene, la tienda usa la general
 };
 
 async function loadProducts(includeInactive = false): Promise<Product[]> {
   let query = db.from("products")
-    .select("id,sku,slug,name,description,price,active,sort_order,size_guide,product_variants(id,active,colors(name,hex_code),sizes(name),inventory(quantity))")
+    .select("id,sku,slug,name,description,price,cost,active,sort_order,size_guide,product_variants(id,active,colors(name,hex_code),sizes(name),inventory(quantity))")
     .order("sort_order");
   if (!includeInactive) query = query.eq("active", true);
   const { data, error } = await query;
@@ -129,6 +134,7 @@ async function loadProducts(includeInactive = false): Promise<Product[]> {
 
   return (data || []).filter((p: any) => p.slug).map((p: any, i: number) => ({
     id: p.id, sku: p.sku, slug: p.slug, name: p.name, description: p.description || "", price: p.price, active: p.active,
+    cost: p.cost ?? null,
     n: String(i + 1).padStart(2, "0"),
     sizeGuide: p.size_guide ? cleanSizeGuide(p.size_guide) : null,
     variants: (p.product_variants || []).map((v: any) => {
@@ -517,13 +523,15 @@ async function requireAdmin(req: Request) {
 }
 
 async function adminData() {
-  const [settings, products, mp, ordersRes] = await Promise.all([
+  const [settings, products, mp, expensesRes, ordersRes] = await Promise.all([
     loadSettings(),
     loadProducts(true),
     loadMp(),
+    db.from("expenses").select("id,spent_on,category,description,amount").order("spent_on", { ascending: false }).order("created_at", { ascending: false }).limit(1000),
     db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(300),
   ]);
   if (ordersRes.error) throw ordersRes.error;
+  if (expensesRes.error) throw expensesRes.error;
 
   const variants = products.filter((p) => p.active).flatMap((p) =>
     colorsOf(p).flatMap((c) => SIZES.map((size) => {
@@ -542,9 +550,10 @@ async function adminData() {
 
   return json({
     variants, orders,
-    products: products.map((p) => ({ slug: p.slug, name: p.name, price: p.price, description: p.description, active: p.active, colors: colorsOf(p), sizeGuide: p.sizeGuide })),
+    products: products.map((p) => ({ slug: p.slug, name: p.name, price: p.price, cost: p.cost, description: p.description, active: p.active, colors: colorsOf(p), sizeGuide: p.sizeGuide })),
     settings,
     mp: mpSummary(mp),
+    expenses: (expensesRes.data || []).map((e: any) => ({ id: e.id, date: e.spent_on, category: e.category, description: e.description, amount: e.amount })),
   });
 }
 
@@ -619,6 +628,11 @@ async function adminUpdateModel(req: Request) {
   }
   if (b.description !== undefined) patch.description = str(b.description, 1000);
   if (b.active !== undefined) patch.active = b.active === true;
+  if (b.cost !== undefined) {
+    const cost = b.cost === null || b.cost === "" ? null : Number(b.cost);
+    if (cost !== null && !(Number.isInteger(cost) && cost >= 0 && cost <= 100000000)) throw fail(400, "El costo debe ser un número entero, o quedar vacío.");
+    patch.cost = cost;
+  }
   if (b.sizeGuide !== undefined) {
     const guide = cleanSizeGuide(b.sizeGuide);
     patch.size_guide = hasSizeGuide(guide) || guide.note ? guide : null;      // vacía: vuelve a usar la general
@@ -709,6 +723,63 @@ async function adminPurchases() {
   return json({ purchases: data || [] });
 }
 
+/* ---------- gastos ---------- */
+
+const EXPENSE_CATEGORIES = ["mercaderia", "publicidad", "envios", "packaging", "comisiones", "otros"];
+
+async function adminAddExpense(req: Request) {
+  const b = await readJson(req);
+  const amount = Number(b.amount), date = str(b.date, 10), category = str(b.category, 20);
+  if (!EXPENSE_CATEGORIES.includes(category)) throw fail(400, "Elegí una categoría.");
+  if (!Number.isInteger(amount) || amount < 1 || amount > 1000000000) throw fail(400, "El monto debe ser un número entero mayor a cero.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) throw fail(400, "Ingresá una fecha válida.");
+  const { error } = await db.from("expenses").insert({ spent_on: date, category, description: str(b.description, 200), amount });
+  if (error) throw error;
+  return json({ ok: true });
+}
+
+async function adminDeleteExpense(req: Request) {
+  const b = await readJson(req);
+  const id = str(b.id, 40);
+  if (!UUID_ANY.test(id)) throw fail(400, "Gasto inválido.");
+  const { data, error } = await db.from("expenses").delete().eq("id", id).select("id");
+  if (error) throw error;
+  if (!data?.length) throw fail(404, "Ese gasto ya no existe.");
+  return json({ ok: true });
+}
+
+/* ---------- visitas ---------- */
+
+const UUID_ANY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VISIT_PAGES = ["inicio", "shop", "producto", "carrito", "checkout", "pedido", "info", "otro"];
+const BOTS = /bot|crawl|spider|slurp|preview|headless|lighthouse|monitor|curl|wget|python|facebookexternalhit|whatsapp/i;
+
+/**
+ * Registra una página vista. No guarda IP ni nada que identifique a la persona: el "visitante"
+ * es un código al azar que el navegador genera y renueva cada día.
+ */
+async function recordVisit(req: Request) {
+  const ua = req.headers.get("user-agent") || "";
+  const b = await readJson(req).catch(() => ({}));
+  const visitor = str(b.v, 40), page = str(b.page, 20), slug = str(b.slug, 80), ref = str(b.ref, 80).toLowerCase();
+  if (!ua || BOTS.test(ua) || !UUID_ANY.test(visitor) || !VISIT_PAGES.includes(page)) return json({ ok: true });
+  const { error } = await db.from("visits").insert({
+    visitor, page,
+    slug: /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : null,
+    referrer: /^[a-z0-9.-]+$/.test(ref) ? ref : "",
+    device: /Mobi|Android|iPhone|iPod/i.test(ua) ? "celular" : /iPad|Tablet/i.test(ua) ? "tablet" : "computadora",
+  });
+  if (error) console.error("visita:", error.message);
+  return json({ ok: true });
+}
+
+async function adminVisits(req: Request) {
+  const days = Math.floor(Number(new URL(req.url).searchParams.get("days")));
+  const { data, error } = await db.rpc("ww_visit_stats", { p_days: [7, 30, 90].includes(days) ? days : 30 });
+  if (error) throw error;
+  return json(data);
+}
+
 /* ---------- rutas ---------- */
 
 const PUBLIC_ROUTES: Record<string, (req: Request) => Promise<Response>> = {
@@ -717,6 +788,7 @@ const PUBLIC_ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "GET stock": legacyStock,
   "POST order": createOrder,
   "POST mp-webhook": mpWebhook,
+  "POST visit": recordVisit,
 };
 const ADMIN_ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "GET admin/data": adminData,
@@ -731,6 +803,9 @@ const ADMIN_ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "POST admin/settings": adminSaveSettings,
   "POST admin/purchase": adminRegisterPurchase,
   "GET admin/purchases": adminPurchases,
+  "POST admin/expense": adminAddExpense,
+  "POST admin/expense-delete": adminDeleteExpense,
+  "GET admin/visits": adminVisits,
 };
 
 Deno.serve(async (req: Request) => {

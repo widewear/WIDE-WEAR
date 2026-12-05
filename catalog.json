@@ -28,7 +28,7 @@
       "colors": [ { "name": "Negro", "hex": "#141414", "sizes": ["M", "L", "XL"] } ]
     },
     {
-      "slug": "wesk", "n": "05", "name": "WESK", "description": "", "photos": [], "price": 37900,
+      "slug": "west", "n": "05", "name": "WEST", "description": "", "photos": [], "price": 37900,
       "colors": [ { "name": "Crudo", "hex": "#E4D8BE", "sizes": ["XL"] } ]
     }
   ]

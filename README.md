@@ -12,6 +12,7 @@ Tienda online de WIDE WEAR. Sitio estático en GitHub Pages con backend en Supab
 | Tienda (catálogo, carrito, checkout) | `index.html` |
 | Panel de administración | `admin.html` |
 | API (Edge Function `ww-api`) | `supabase/functions/ww-api/index.ts` |
+| Avisos de pago de Mercado Pago (Edge Function `bright-function`) | `supabase/functions/bright-function/mp-webhook.ts` |
 | Funciones de la base de datos | `supabase/schema/functions.sql` |
 | Cambios aplicados a la base | `supabase/migrations/` |
 
@@ -36,3 +37,12 @@ Necesita un token de acceso de Supabase, que nunca debe subirse al repositorio (
 ## Pendiente de retirar
 
 `catalog.json` y la función `rapid-handler` pertenecen a la versión anterior. Siguen en línea para las páginas que hayan quedado en caché; se pueden borrar cuando ya nadie las use.
+
+## Mercado Pago (modo prueba)
+
+Con `?mp_test=1` en la dirección de la tienda, crédito y débito crean el pedido con código `MP-<uuid>` y redirigen a Mercado Pago.
+`bright-function` recibe el aviso de pago, valida la firma y marca el pedido como pagado; en el panel, "Verificar pago" hace la misma consulta a mano.
+Un pedido de Mercado Pago se puede cancelar siempre (devuelve el stock, no el dinero) y pasar a entregado una vez pagado.
+Las credenciales están en los secretos de Supabase: `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` y `MP_MODE` (`test`).
+
+Si se cambia el backend desde el panel de Supabase, hay que copiar el código a este repositorio: un despliegue desde acá reemplaza lo que esté en línea.

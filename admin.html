@@ -750,6 +750,9 @@ async function uploadPhotos(slug, files) {
 function orderHTML(o) {
   const c = o.customer || {};
   const asking = cancelAsk === o.id;
+  const mp = !!o.payment?.mp_test;
+  // Un pedido de Mercado Pago solo se puede cancelar o, ya pagado, marcar entregado: "pagado" lo decide Mercado Pago.
+  const options = !mp ? STATUSES : o.status === "pagado" ? ["pagado", "entregado", "cancelado"] : [...new Set([o.status, "cancelado"])];
   const place = o.delivery?.id === "retiro" ? `${esc(c.loc)}, ${esc(c.prov)}` : `${esc(c.dir)}, ${esc(c.loc)}, ${esc(c.prov)} (CP ${esc(c.cp)})`;
   return `<article class="order" data-id="${esc(o.id)}">
     <div class="o-head">
@@ -771,11 +774,12 @@ function orderHTML(o) {
         <p>${place}</p>
       </div>
     </div>
-    ${o.payment?.mp_test ? `<div class="o-foot"><span>PRUEBA MP · ${esc(o.payment.mp_status || "pendiente")} ${esc(o.payment.mp_detail || "")}</span><button class="btn" type="button" data-mp-sync>Verificar pago</button></div>` : o.status === "cancelado"
+    ${mp ? `<div class="o-foot"><span>Mercado Pago (prueba) · ${esc(o.payment.mp_status || "pendiente")} ${esc(o.payment.mp_detail || "")}</span>${o.status === "cancelado" ? "" : `<button class="btn ghost" type="button" data-mp-sync>Verificar pago</button>`}</div>` : ""}
+    ${o.status === "cancelado"
       ? `<div class="o-foot"><span class="note" style="margin:0">Pedido cancelado: el stock fue devuelto.</span></div>`
       : `<div class="o-foot">
           <label class="vh" for="s-${esc(o.id)}">Estado</label>
-          <select id="s-${esc(o.id)}">${STATUSES.map(s => `<option value="${s}" ${s === (asking ? "cancelado" : o.status) ? "selected" : ""}>${STATUS_LABEL[s]}</option>`).join("")}</select>
+          <select id="s-${esc(o.id)}">${options.map(s => `<option value="${s}" ${s === (asking ? "cancelado" : o.status) ? "selected" : ""}>${STATUS_LABEL[s]}</option>`).join("")}</select>
           <button class="btn ${asking ? "danger" : ""}" type="button" data-status>${asking ? "Confirmar cancelación (devuelve stock)" : "Actualizar estado"}</button>
           ${asking ? `<button class="btn ghost" type="button" data-nocancel>No cancelar</button>` : ""}
         </div>`}

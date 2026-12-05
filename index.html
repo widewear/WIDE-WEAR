@@ -853,7 +853,10 @@ function cardHTML(p){
       ? `<button class="sz" type="button" data-qadd="${esc(p.slug)}|${esc(c.name)}|${esc(s.size)}" aria-label="Agregar ${esc(p.name)}, ${esc(c.name)}, talle ${esc(s.size)}">${esc(s.size)}</button>`
       : `<button class="sz" type="button" disabled aria-label="Talle ${esc(s.size)}, sin stock">${esc(s.size)}</button>`).join("")}</div>`;
   } else {
-    sizes = `<div class="qs"><span class="lbl">Talles</span><span style="font-size:.78rem;font-weight:600;letter-spacing:.06em">${allSizes(p).map(t=>p.colors.some(c=>c.sizes.some(s=>s.size===t && s.available))?t:`<s>${t}</s>`).join(" · ")}</span></div>`;
+   sizes = `<div class="qs"><span class="lbl">Talle</span>${allSizes(p).map(t => {
+  const available = p.colors.some(c => c.sizes.some(s => s.size === t && s.available));
+  return `<button class="sz" type="button" ${available ? `onclick="location.hash='producto-${esc(p.slug)}'"` : "disabled"}>${esc(t)}</button>`;
+}).join("")}</div>`;
   }
   return `<article class="card">
     <a class="media" href="#producto-${p.slug}" aria-label="${esc(p.name)}, ver ficha">

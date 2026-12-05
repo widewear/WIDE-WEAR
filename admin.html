@@ -1,0 +1,1483 @@
+
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>WIDE WEAR — Administración</title>
+
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap">
+
+<style>
+:root {
+--bg:#F5F5F5;
+--surface:#FFFFFF;
+--fg:#0C0C0C;
+--navy:#333333;
+--muted:#666666;
+--line:#0C0C0C;
+--soft:rgba(12,12,12,.18);
+--red:#B3261E;
+--green:#1E7B34;
+--amber:#A15C00;
+--blue:#1F5FA8;
+--display:"Bebas Neue","Arial Narrow",Impact,sans-serif;
+--sans:"Helvetica Neue","Inter",Helvetica,Arial,sans-serif;
+}
+
+* {box-sizing:border-box}
+
+body {
+margin:0;
+background:var(--bg);
+color:var(--fg);
+font-family:var(--sans);
+font-size:14px;
+line-height:1.45;
+-webkit-font-smoothing:antialiased;
+}
+
+.wrap {max-width:1000px;margin:auto;padding:0 16px}
+button,input,select,textarea {font:inherit;color:inherit}
+button {cursor:pointer}
+:focus-visible {outline:3px solid var(--red);outline-offset:2px}
+h1,h2,h3 {margin:0;font-weight:400}
+
+header {
+background:var(--navy);
+color:var(--bg);
+position:sticky;
+top:0;
+z-index:10;
+}
+
+.bar {
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:12px;
+min-height:64px;
+}
+
+.bar img {width:100px;display:block;filter:brightness(0) invert(1)}
+
+.bar .ttl {
+font-family:var(--display);
+font-size:1.5rem;
+letter-spacing:.04em;
+text-transform:uppercase;
+flex:1;
+margin-left:12px;
+}
+
+.btn {
+display:inline-flex;
+align-items:center;
+justify-content:center;
+min-height:40px;
+padding:0 16px;
+background:var(--fg);
+color:var(--bg);
+border:1.5px solid var(--fg);
+border-radius:0;
+font-weight:700;
+font-size:.7rem;
+letter-spacing:.12em;
+text-transform:uppercase;
+}
+
+.btn:hover {background:transparent;color:var(--fg)}
+.btn.ghost {background:transparent;color:var(--fg)}
+.btn.ghost:hover {background:var(--fg);color:var(--bg)}
+.btn.danger {background:var(--red);border-color:var(--red);color:#fff}
+.btn[disabled] {opacity:.45;cursor:not-allowed}
+
+header .btn {
+background:transparent;
+color:var(--bg);
+border-color:var(--bg);
+min-height:34px;
+}
+
+header .btn:hover {background:var(--bg);color:var(--navy)}
+
+.login {
+max-width:380px;
+margin:60px auto;
+background:var(--surface);
+border:1px solid var(--line);
+padding:26px;
+display:flex;
+flex-direction:column;
+gap:14px;
+}
+
+.login h1 {
+font-family:var(--display);
+font-size:2.2rem;
+letter-spacing:.04em;
+text-transform:uppercase;
+}
+
+label {
+font-size:.64rem;
+font-weight:700;
+letter-spacing:.16em;
+text-transform:uppercase;
+display:block;
+margin-bottom:6px;
+}
+
+input[type=email],
+input[type=password],
+input[type=text],
+input[type=number],
+input[type=date],
+textarea {
+width:100%;
+min-height:46px;
+padding:0 12px;
+border:1.5px solid var(--line);
+border-radius:0;
+background:var(--bg);
+font-size:16px;
+}
+
+.err {
+color:var(--red);
+font-weight:600;
+min-height:1.2em;
+font-size:.82rem;
+overflow-wrap:anywhere;
+}
+
+.sum {
+display:grid;
+grid-template-columns:repeat(2,minmax(0,1fr));
+gap:10px;
+margin-block:18px;
+}
+
+@media(min-width:700px) {
+.sum {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+
+.sum div {
+background:var(--surface);
+border:1px solid var(--line);
+padding:12px 14px;
+}
+
+.sum b {
+display:block;
+font-family:var(--display);
+font-size:2rem;
+line-height:1;
+}
+
+.sum span {
+font-size:.62rem;
+font-weight:700;
+letter-spacing:.14em;
+text-transform:uppercase;
+color:var(--muted);
+}
+
+.tabs {
+display:flex;
+flex-wrap:wrap;
+gap:6px;
+border-bottom:1px solid var(--line);
+margin-bottom:18px;
+}
+
+.tab {
+background:none;
+border:1.5px solid var(--line);
+border-bottom:0;
+padding:10px 18px;
+font-weight:700;
+font-size:.7rem;
+letter-spacing:.14em;
+text-transform:uppercase;
+}
+
+.tab[aria-selected=true] {
+background:var(--fg);
+color:var(--bg);
+}
+
+.note {color:var(--muted);font-size:.8rem;margin-bottom:14px}
+
+.prod {
+background:var(--surface);
+border:1px solid var(--line);
+margin-bottom:14px;
+}
+
+.prod h2 {
+font-family:var(--display);
+font-size:1.7rem;
+letter-spacing:.04em;
+padding:10px 14px;
+border-bottom:1px solid var(--line);
+}
+
+.row {
+display:grid;
+grid-template-columns:1fr;
+gap:10px;
+padding:12px 14px;
+border-bottom:1px solid var(--soft);
+align-items:center;
+}
+
+.row:last-child {border-bottom:0}
+
+@media(min-width:700px) {
+.row {grid-template-columns:minmax(150px,1.2fr) minmax(110px,.8fr) 110px auto}
+}
+
+.vname {font-weight:700}
+.vname small {display:block;font-weight:500;color:var(--muted);font-size:.72rem}
+
+.badge {
+display:inline-block;
+font-size:.6rem;
+font-weight:700;
+letter-spacing:.12em;
+text-transform:uppercase;
+padding:3px 8px;
+color:#fff;
+}
+
+.b-ok {background:var(--green)}
+.b-out {background:var(--red)}
+.b-free {background:var(--muted)}
+.b-pendiente {background:var(--amber)}
+.b-confirmado {background:var(--blue)}
+.b-pagado {background:var(--green)}
+.b-entregado {background:var(--fg)}
+.b-cancelado {background:var(--red)}
+
+.acts {display:flex;gap:6px;flex-wrap:wrap}
+
+.order {
+background:var(--surface);
+border:1px solid var(--line);
+margin-bottom:12px;
+}
+
+.o-head {
+display:flex;
+justify-content:space-between;
+gap:10px;
+flex-wrap:wrap;
+padding:12px 14px;
+border-bottom:1px solid var(--soft);
+align-items:center;
+}
+
+.o-body {
+display:grid;
+gap:14px;
+padding:14px;
+grid-template-columns:1fr;
+}
+
+@media(min-width:700px) {
+.o-body {grid-template-columns:1.1fr 1fr}
+}
+
+.o-body h3 {
+font-size:.62rem;
+font-weight:700;
+letter-spacing:.16em;
+text-transform:uppercase;
+color:var(--muted);
+margin-bottom:6px;
+}
+
+.o-body p {margin:0;overflow-wrap:anywhere}
+
+.items {
+list-style:none;
+margin:0;
+padding:0;
+display:flex;
+flex-direction:column;
+gap:4px;
+}
+
+.items li {display:flex;justify-content:space-between;gap:10px}
+
+.tot {
+border-top:1px solid var(--soft);
+margin-top:8px;
+padding-top:8px;
+display:flex;
+justify-content:space-between;
+font-weight:700;
+}
+
+.o-foot {
+display:flex;
+gap:8px;
+flex-wrap:wrap;
+align-items:center;
+padding:12px 14px;
+border-top:1px solid var(--soft);
+background:rgba(220,220,220,.45);
+}
+
+select {
+min-height:40px;
+padding:0 10px;
+border:1.5px solid var(--line);
+background:var(--surface);
+border-radius:0;
+}
+
+.chips {display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+
+.chip {
+background:transparent;
+border:1.5px solid var(--line);
+padding:0 12px;
+min-height:34px;
+font-size:.66rem;
+font-weight:700;
+letter-spacing:.12em;
+text-transform:uppercase;
+}
+
+.chip[aria-pressed=true] {
+background:var(--fg);
+color:var(--bg);
+}
+
+.empty {padding:40px 0;text-align:center;color:var(--muted)}
+
+#toast {
+position:fixed;
+left:50%;
+bottom:20px;
+transform:translateX(-50%);
+background:var(--fg);
+color:var(--bg);
+padding:11px 18px;
+font-size:.74rem;
+font-weight:600;
+letter-spacing:.08em;
+opacity:0;
+pointer-events:none;
+transition:opacity .2s;
+max-width:calc(100% - 32px);
+}
+
+#toast.show {opacity:1}
+[hidden] {display:none!important}
+  .photo-upload {
+  padding: 12px 14px;
+  border-top: 1px solid var(--soft);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.photo-upload input {
+  max-width: 100%;
+}
+
+textarea {padding:10px 12px;min-height:0;line-height:1.45;resize:vertical;display:block}
+textarea.mono {font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+input[type=color] {width:64px;height:46px;padding:2px;border:1.5px solid var(--line);background:var(--bg)}
+.vh {position:absolute;left:-9999px}
+
+.form {display:flex;flex-direction:column;gap:12px;padding:14px}
+.form.wide {padding:0;gap:18px}
+.form.inline {flex-direction:row;flex-wrap:wrap;align-items:flex-end;border-top:1px solid var(--soft)}
+.form.inline > div:first-child {flex:1 1 180px}
+.form .err {min-height:0}
+.grid2 {display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:700px) {.grid2 {grid-template-columns:1fr 1fr}}
+.sizes {display:flex;gap:8px;flex-wrap:wrap}
+.mini {margin:0;display:flex;flex-direction:column;gap:4px;width:84px}
+.check {display:flex;align-items:center;gap:10px;margin:0;font-size:.74rem;letter-spacing:.08em;cursor:pointer}
+.check input {width:18px;height:18px;accent-color:var(--fg)}
+
+.prod > summary {cursor:pointer;padding:12px 14px;font-weight:700;font-size:.74rem;letter-spacing:.12em;text-transform:uppercase}
+.prod.off {opacity:.75}
+.prod h2 .badge {vertical-align:middle;font-family:var(--sans)}
+.prod .form[data-model] {border-bottom:1px solid var(--soft)}
+.colors {margin:0;display:flex;gap:12px;flex-wrap:wrap;min-height:46px;align-items:center}
+.colors span {display:inline-flex;align-items:center;gap:6px}
+.colors i {width:16px;height:16px;border-radius:50%;border:1px solid var(--line);display:inline-block}
+.note.pad {padding:12px 14px;margin:0}
+details.sub {border:1px solid var(--soft);padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+details.sub[open] > summary {margin-bottom:10px}
+details.sub > summary {cursor:pointer;font-size:.64rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase}
+details.sub > div {margin-top:10px}
+
+.photos {padding:14px;border-bottom:1px solid var(--soft);display:flex;flex-direction:column;gap:10px}
+.photos > label:first-child {margin:0}
+.thumbs {display:flex;gap:10px;flex-wrap:wrap}
+.thumbs figure {margin:0;width:96px;display:flex;flex-direction:column;gap:6px}
+.thumbs img {width:96px;height:120px;object-fit:cover;background:var(--bg);border:1px solid var(--soft);display:block}
+.thumbs .btn {min-height:30px;padding:0 6px;font-size:.6rem}
+.file {margin:0;display:flex;flex-direction:column;gap:6px}
+.file input {max-width:100%;font-size:.8rem;letter-spacing:0;text-transform:none;font-weight:400}
+
+fieldset {border:1px solid var(--line);background:var(--surface);margin:0;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
+legend {font-family:var(--display);font-size:1.4rem;letter-spacing:.04em;text-transform:uppercase;padding:0 6px}
+.hero-prev img {max-width:100%;max-height:240px;display:block;border:1px solid var(--soft)}
+.savebar {position:sticky;bottom:0;background:var(--bg);padding:12px 0;border-top:1px solid var(--line)}
+#viewContent {padding-bottom:20px}
+
+.sec-t {font-family:var(--display);font-size:1.4rem;letter-spacing:.04em;text-transform:uppercase;margin:24px 0 8px}
+.sum.stats {margin-block:0 6px}
+.sum .alert {border-color:var(--red)}
+.sum .alert b {color:var(--red)}
+.t-wrap {overflow-x:auto}
+table.t {width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line)}
+.t th,.t td {padding:9px 12px;text-align:left;border-bottom:1px solid var(--soft);white-space:nowrap}
+.t th {font-size:.62rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.t .n {text-align:right;font-variant-numeric:tabular-nums}
+.t tr:last-child td {border-bottom:0}
+.b-held {background:var(--red);font-size:.66rem;padding:6px 10px}
+.b-refunded {background:var(--muted)}
+.o-foot.held {background:rgba(179,38,30,.1);border-top-color:var(--red)}
+.mp-state {font-size:.8rem;color:var(--muted);margin:0}
+.mp-state b {color:var(--fg)}
+.radios {display:flex;flex-direction:column;gap:10px}
+.copy {font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;word-break:break-all;background:var(--bg);border:1px solid var(--soft);padding:8px 10px;margin:0}
+#viewMp,#viewPay,#viewVisits {padding-bottom:20px}
+.sum .bad b {color:var(--red)}
+.t .btn {min-height:30px;padding:0 10px;font-size:.6rem}
+.form.box {border:1px solid var(--line);background:var(--surface)}
+.exp-grid {display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:700px) {.exp-grid {grid-template-columns:150px 170px 1fr 150px}}
+
+/* Gráfico de visitantes por día: una sola serie, barras finas apoyadas en la base. */
+.chart {background:var(--surface);border:1px solid var(--line);padding:14px}
+.chart-tip {min-height:1.4em;font-size:.8rem;margin:0 0 10px;color:var(--muted)}
+.chart-tip b {color:var(--fg)}
+.plot {display:flex;gap:10px}
+.plot .axis {display:flex;flex-direction:column;justify-content:space-between;font-size:.68rem;color:var(--muted);text-align:right;min-width:22px;font-variant-numeric:tabular-nums}
+.bars {flex:1;display:flex;align-items:flex-end;gap:2px;height:180px;border-bottom:1px solid var(--soft);border-top:1px dashed var(--soft);min-width:0}
+.bars.dense {gap:1px}
+.vbar {flex:1;min-width:0;height:100%;display:flex;align-items:flex-end;background:none;border:0;padding:0;cursor:default}
+.vbar i {display:block;width:100%;background:var(--fg);border-radius:4px 4px 0 0}
+.bars.dense .vbar i {border-radius:2px 2px 0 0}
+.vbar:hover i,.vbar:focus-visible i {background:var(--blue)}
+.vbar:focus-visible {outline:2px solid var(--blue);outline-offset:1px}
+.xaxis {display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin:6px 0 0 32px}
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="wrap bar">
+<img src="assets/logo-principal.png" alt="WIDE WEAR">
+<span class="ttl">Administración</span>
+<span id="hdrBtns" hidden style="display:flex;gap:8px">
+<button class="btn" id="refresh" type="button">Actualizar</button>
+<button class="btn" id="logout" type="button">Salir</button>
+</span>
+</div>
+</header>
+
+<main class="wrap">
+
+<form class="login" id="login">
+<h1>Ingresar</h1>
+
+<div>
+<label for="email">Correo electrónico</label>
+<input id="email" type="email" autocomplete="username" required>
+</div>
+
+<div>
+<label for="pw">Contraseña de administrador</label>
+<input id="pw" type="password" autocomplete="current-password" required>
+</div>
+
+<div class="err" id="loginErr" role="alert"></div>
+
+<button class="btn" type="submit">Entrar</button>
+</form>
+
+<section id="app" hidden>
+<div class="sum" id="sum"></div>
+
+<div class="tabs" role="tablist">
+<button class="tab" role="tab" id="tabStock" aria-selected="true" type="button">Modelos y stock</button>
+<button class="tab" role="tab" id="tabOrders" aria-selected="false" type="button">Pedidos</button>
+<button class="tab" role="tab" id="tabPay" aria-selected="false" type="button">Finanzas</button>
+<button class="tab" role="tab" id="tabVisits" aria-selected="false" type="button">Visitas</button>
+<button class="tab" role="tab" id="tabContent" aria-selected="false" type="button">Contenido</button>
+<button class="tab" role="tab" id="tabMp" aria-selected="false" type="button">Mercado Pago</button>
+</div>
+
+<div id="viewStock"></div>
+<div id="viewOrders" hidden></div>
+<div id="viewPay" hidden></div>
+<div id="viewVisits" hidden></div>
+<div id="viewContent" hidden></div>
+<div id="viewMp" hidden></div>
+</section>
+
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- CARGA DE SUPABASE: UNA SOLA VEZ -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0"></script>
+
+<script>
+(function () {
+"use strict";
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const fmt = n => "$" + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+const SUPABASE_URL = "https://iyqmjutnllnffcvxamgq.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_5h0iK48_2eFfPn56NvdyEg_rSOBZ2xm";
+const API = `${SUPABASE_URL}/functions/v1/ww-api/admin`;
+const BUCKET = "product-photos";
+const SITE_FOLDER = "_site";                       // fotos que no son de un modelo (portada)
+const SIZES = ["S", "M", "L", "XL", "XXL"];
+const STATUSES = ["pendiente", "confirmado", "pagado", "entregado", "cancelado"];
+const STATUS_LABEL = { pendiente:"Pendiente", confirmado:"Confirmado", pagado:"Pagado", entregado:"Entregado", cancelado:"Cancelado" };
+const INFO_FIELDS = [["envios","Envíos"],["pagos","Medios de pago"],["cambios","Cambios"],["devoluciones","Devoluciones"]];
+
+if (!window.supabase || !window.supabase.createClient) {
+  $("#loginErr").textContent = "No se pudo cargar Supabase. Revisá tu conexión e intentá nuevamente.";
+  return;
+}
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+let data = { variants: [], orders: [], products: [], settings: null };
+let photos = {};                 // slug -> [nombre de archivo]
+let filter = "todos";
+let cancelAsk = null;
+let contentDirty = false;        // hay cambios sin guardar en la pestaña Contenido
+let mpDirty = false;             // hay credenciales escritas y sin guardar en la pestaña Mercado Pago
+let refundAsk = null;            // pedido cuya devolución espera confirmación
+let payRange = "all";            // período de la pestaña Finanzas
+let expAsk = null;               // gasto cuyo borrado espera confirmación
+let visitDays = 30;              // período de la pestaña Visitas
+let visits = null;               // resumen de visitas; se pide al abrir la pestaña
+
+function toast(message) {
+  const t = $("#toast");
+  t.textContent = message;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+/* ---------- servidor ---------- */
+
+async function api(path, body) {
+  const { data: result, error } = await sb.auth.getSession();
+  if (error) throw error;
+  if (!result.session) throw Object.assign(new Error("Sesión no iniciada."), { status: 401 });
+
+  const response = await fetch(`${API}/${path}`, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "content-type": "application/json", "Authorization": `Bearer ${result.session.access_token}`, "apikey": SUPABASE_ANON_KEY },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(payload.error || `Error HTTP ${response.status}`), { status: response.status });
+  return payload;
+}
+
+/** Ejecuta una acción del panel: avisa el resultado y, si la sesión venció, vuelve al ingreso. */
+async function run(action, okMessage) {
+  try {
+    await action();
+    if (okMessage) toast(okMessage);
+    return true;
+  } catch (err) {
+    toast(err.message || "No se pudo completar la acción.");
+    if (err.status === 401 || err.status === 403) await logout(err.message);
+    return false;
+  }
+}
+
+const photoVersions = new Map();
+const photoUrl = (folder, name) => `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${encodeURIComponent(folder)}/${encodeURIComponent(name)}${photoVersions.has(`${folder}/${name}`) ? `?v=${encodeURIComponent(photoVersions.get(`${folder}/${name}`))}` : ""}`;
+
+async function loadPhotos() {
+  const entries = await Promise.all(data.products.map(async p => {
+    const { data: files, error } = await sb.storage.from(BUCKET).list(p.slug, { limit: 200, sortBy: { column: "name", order: "asc" } });
+    if (error) { console.warn("Fotos de", p.slug, error.message); return [p.slug, []]; }
+    for (const f of files || []) photoVersions.set(`${p.slug}/${f.name}`, f.updated_at || f.created_at || f.id || "1");
+    return [p.slug, (files || []).filter(f => f.name && /\.(avif|gif|jpe?g|png|webp)$/i.test(f.name)).map(f => f.name)];
+  }));
+  photos = Object.fromEntries(entries);
+}
+
+async function load() {
+  const fresh = await api("data");
+  if (!fresh || !Array.isArray(fresh.variants) || !Array.isArray(fresh.orders) || !Array.isArray(fresh.products) || !fresh.settings) {
+    throw new Error("La respuesta del servidor tiene un formato inesperado.");
+  }
+  data = fresh;
+  await loadPhotos();
+  $("#login").hidden = true;
+  $("#app").hidden = false;
+  $("#hdrBtns").hidden = false;
+  render();
+}
+
+/* ---------- resumen ---------- */
+
+function sold() {
+  const m = {};
+  data.orders.filter(o => o.status !== "cancelado").forEach(o => (o.items || []).forEach(i => {
+    const k = i.slug + "|" + i.color + "|" + i.size;
+    m[k] = (m[k] || 0) + i.qty;
+  }));
+  return m;
+}
+
+function render() {
+  const act = data.orders.filter(o => o.status !== "cancelado");
+  const units = act.reduce((a, o) => a + (o.items || []).reduce((b, i) => b + i.qty, 0), 0);
+  $("#sum").innerHTML = `
+    <div><b>${data.orders.filter(o => o.status === "pendiente").length}</b><span>Pedidos pendientes</span></div>
+    <div><b>${act.length}</b><span>Pedidos activos</span></div>
+    <div><b>${units}</b><span>Unidades pedidas</span></div>
+    <div><b>${fmt(act.reduce((a, o) => a + (o.totals?.total || 0), 0))}</b><span>Total pedido</span></div>`;
+  renderStock();
+  renderOrders();
+  renderPay();
+  if (!contentDirty) renderContent();
+  if (!mpDirty) renderMp();
+}
+
+/* ---------- modelos y stock ---------- */
+
+function newModelHTML() {
+  return `<details class="prod"><summary>+ Crear nuevo modelo</summary>
+    <form id="newModel" class="form">
+      <div class="grid2">
+        <div><label for="nm-name">Nombre</label><input id="nm-name" name="name" type="text" required maxlength="80"></div>
+        <div><label for="nm-price">Precio de lista</label><input id="nm-price" name="price" type="number" min="1" max="100000000" required></div>
+        <div><label for="nm-color">Color</label><input id="nm-color" name="color" type="text" required maxlength="60"></div>
+        <div><label for="nm-hex">Tono del color</label><input id="nm-hex" name="hex" type="color" value="#141414"></div>
+      </div>
+      <div><label for="nm-desc">Descripción</label><textarea id="nm-desc" name="description" maxlength="1000" rows="3"></textarea></div>
+      <div><label>Stock inicial por talle</label>
+        <div class="sizes">${SIZES.map(t => `<label class="mini">${t}<input name="${t}" type="number" min="0" max="9999" value="0" required></label>`).join("")}</div></div>
+      <div class="err" id="modelError" role="alert"></div>
+      <div><button class="btn" type="submit">Crear modelo</button></div>
+      <p class="note">Después de crearlo, subí sus fotos desde su ficha.</p>
+    </form></details>`;
+}
+
+function stockRowHTML(v, soldBy) {
+  const st = v.qty > 0 ? ["b-ok", "Disponible"] : ["b-out", "Sin stock"];
+  return `<div class="row" data-key="${esc(v.key)}">
+    <div class="vname">${esc(v.color)} · talle ${esc(v.size)}<small>Pedidas: ${soldBy[v.key] || 0}</small></div>
+    <div><span class="badge ${st[0]}">${st[1]}</span></div>
+    <div><input type="number" min="0" max="9999" value="${v.qty}" aria-label="Cantidad de ${esc(v.color)} talle ${esc(v.size)}"></div>
+    <div class="acts">
+      <button class="btn" type="button" data-save>Guardar</button>
+      <button class="btn ghost" type="button" data-zero>Agotar</button>
+    </div></div>`;
+}
+
+function productHTML(p, soldBy) {
+  const rows = data.variants.filter(v => v.slug === p.slug);
+  const list = photos[p.slug] || [];
+  return `<div class="prod${p.active ? "" : " off"}" data-slug="${esc(p.slug)}">
+    <h2>${esc(p.name)} ${p.active ? "" : `<span class="badge b-free">Oculto en la tienda</span>`}</h2>
+
+    <form class="form" data-model>
+      <div class="grid2">
+        <div><label for="pr-${esc(p.slug)}">Precio de lista</label><input id="pr-${esc(p.slug)}" name="price" type="number" min="1" max="100000000" value="${p.price}" required></div>
+        <div><label for="co-${esc(p.slug)}">Costo de proveedor por prenda</label><input id="co-${esc(p.slug)}" name="cost" type="number" min="0" max="100000000" value="${p.cost ?? ""}" placeholder="Sin cargar"></div>
+        <div><label>Colores</label><p class="colors">${p.colors.map(c => `<span><i style="background:${esc(c.hex)}"></i>${esc(c.name)}</span>`).join("") || "Sin colores"}</p></div>
+      </div>
+      <div><label for="de-${esc(p.slug)}">Descripción</label><textarea id="de-${esc(p.slug)}" name="description" maxlength="1000" rows="3">${esc(p.description)}</textarea></div>
+      <details class="sub"${p.sizeGuide ? " open" : ""}><summary>Guía de talles de este modelo${p.sizeGuide ? "" : " (usa la general)"}</summary>
+        <p class="note">Una fila por línea, celdas separadas por <b>|</b>; la primera línea son los títulos. Vacía, el modelo muestra la guía general de Contenido.</p>
+        <div><label for="sg-${esc(p.slug)}">Tabla</label><textarea id="sg-${esc(p.slug)}" name="guide" rows="5" class="mono">${esc(p.sizeGuide ? guideToText(p.sizeGuide) : "")}</textarea></div>
+        <div><label for="sn-${esc(p.slug)}">Aclaración debajo de la tabla</label><input id="sn-${esc(p.slug)}" name="guideNote" type="text" maxlength="500" value="${esc(p.sizeGuide?.note || "")}"></div>
+      </details>
+      <div class="err" role="alert"></div>
+      <div class="acts">
+        <button class="btn" type="submit">Guardar modelo</button>
+        <button class="btn ghost" type="button" data-toggle>${p.active ? "Ocultar de la tienda" : "Mostrar en la tienda"}</button>
+      </div>
+    </form>
+
+    <div class="photos">
+      <label>Fotos (${list.length})</label>
+      <div class="thumbs">${list.map(name => `<figure><img src="${esc(photoUrl(p.slug, name))}" alt="" loading="lazy"><button class="btn ghost" type="button" data-photo-del="${esc(name)}">Borrar</button></figure>`).join("") || `<p class="note" style="margin:0">Todavía no hay fotos.</p>`}</div>
+      <label class="file">Subir fotos <input type="file" accept="image/jpeg,image/png,image/webp" multiple data-photo-slug="${esc(p.slug)}"></label>
+      <p class="note" style="margin:0">La primera foto subida es la portada del modelo.</p>
+    </div>
+
+    ${p.active ? rows.map(v => stockRowHTML(v, soldBy)).join("") + `
+    <form class="form inline" data-color>
+      <div><label for="co-${esc(p.slug)}">Agregar color</label><input id="co-${esc(p.slug)}" name="color" type="text" required maxlength="60" placeholder="Ej: Gris"></div>
+      <div><label for="hx-${esc(p.slug)}">Tono</label><input id="hx-${esc(p.slug)}" name="hex" type="color" value="#808080"></div>
+      <button class="btn ghost" type="submit">Agregar</button>
+    </form>` : `<p class="note pad">Un modelo oculto no se vende ni aparece en la tienda. Sus pedidos anteriores se conservan.</p>`}
+  </div>`;
+}
+
+function renderStock() {
+  const soldBy = sold();
+  $("#viewStock").innerHTML = newModelHTML()
+    + `<p class="note">Cargá el stock de cada talle. Cada pedido lo descuenta automáticamente.</p>`
+    + data.products.map(p => productHTML(p, soldBy)).join("");
+}
+
+const slugify = name => name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+/* ---------- fotos ---------- */
+
+/* Achica la foto antes de subirla: lado mayor limitado, en WebP.
+   Si el navegador no puede, o el resultado pesa más, se sube el original. */
+async function shrinkPhoto(file, maxSide = 1600) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    if (bmp.close) bmp.close();
+    const blob = await new Promise(done => canvas.toBlob(done, "image/webp", 0.85));
+    if (!blob || blob.type !== "image/webp" || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".webp", { type: "image/webp" });
+  } catch (err) {
+    console.warn("No se pudo achicar la foto, se sube el original:", err);
+    return file;
+  }
+}
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+function checkPhoto(file) {
+  if (!EXT[file.type]) throw new Error(`"${file.name}" no es JPG, PNG o WEBP.`);
+  if (file.size > 15 * 1024 * 1024) throw new Error(`"${file.name}" supera el límite de 15 MB.`);
+}
+
+async function uploadPhotos(slug, files) {
+  const selected = Array.from(files || []);
+  if (!selected.length) return;
+  selected.forEach(checkPhoto);
+  toast(`Subiendo ${selected.length} ${selected.length === 1 ? "foto" : "fotos"}...`);
+
+  const { data: existing, error: listError } = await sb.storage.from(BUCKET).list(slug, { limit: 1000 });
+  if (listError) throw listError;
+  const names = new Set((existing || []).map(item => item.name));
+
+  for (const original of selected) {
+    const file = await shrinkPhoto(original);
+    const unique = crypto.randomUUID();
+    let filename;
+    if (![...names].some(name => /^AAfoto(?:-|\.)/i.test(name))) {
+      filename = `AAfoto-${unique}.${EXT[file.type]}`;
+    } else {
+      const n = Math.max(1, ...[...names].map(name => Number(/^foto-(\d+)/i.exec(name)?.[1] || 0))) + 1;
+      filename = `foto-${String(n).padStart(2, "0")}-${unique}.${EXT[file.type]}`;
+    }
+    const { error } = await sb.storage.from(BUCKET).upload(`${slug}/${filename}`, file, { upsert: false, cacheControl: "0", contentType: file.type });
+    if (error) throw new Error(`${filename}: ${error.message}`);
+    names.add(filename);
+  }
+  await loadPhotos();
+  renderStock();
+}
+
+/* ---------- pedidos ---------- */
+
+/* Mercado Pago en un pedido: con qué modo se creó y en qué quedó su pago. */
+const MP_STATUS = { creating: "sin iniciar", created: "esperando el pago", action_required: "esperando al comprador", processing: "procesando", processed: "pago acreditado", refunded: "pago devuelto", canceled: "cancelado en Mercado Pago", cancelled: "cancelado en Mercado Pago", expired: "vencido", failed: "pago rechazado" };
+const mpMode = o => o.payment?.mp_mode || (o.payment?.mp_test ? "test" : null);
+const mpRefunded = o => !!o.payment?.mp_refunded_at || o.payment?.mp_status === "refunded";
+const mpAccredited = o => o.payment?.mp_status === "processed" && o.payment?.mp_detail === "accredited" && !mpRefunded(o);
+const mpHeld = o => o.status === "cancelado" && mpAccredited(o);     // cancelado, pero la plata sigue en Mercado Pago
+
+function orderHTML(o) {
+  const c = o.customer || {};
+  const asking = cancelAsk === o.id;
+  const mp = !!mpMode(o);
+  const held = mpHeld(o), refunding = refundAsk === o.id;
+  // Un pedido de Mercado Pago solo se puede cancelar o, ya pagado, marcar entregado: "pagado" lo decide Mercado Pago.
+  const options = !mp ? STATUSES : o.status === "pagado" ? ["pagado", "entregado", "cancelado"] : [...new Set([o.status, "cancelado"])];
+  const place = o.delivery?.id === "retiro" ? `${esc(c.loc)}, ${esc(c.prov)}` : `${esc(c.dir)}, ${esc(c.loc)}, ${esc(c.prov)} (CP ${esc(c.cp)})`;
+  return `<article class="order" data-id="${esc(o.id)}">
+    <div class="o-head">
+      <b>${esc(o.id)}</b>
+      <span>${new Date(o.createdAt).toLocaleString("es-AR")}</span>
+      <span class="badge b-${esc(o.status)}">${STATUS_LABEL[o.status] || esc(o.status)}</span>
+    </div>
+    <div class="o-body">
+      <div>
+        <h3>Productos</h3>
+        <ul class="items">${(o.items || []).map(i => `<li><span>${esc(i.name)} · ${esc(i.color)} · ${esc(i.size)} × ${i.qty}</span><span>${fmt(i.subtotal)}</span></li>`).join("")}</ul>
+        <div class="tot"><span>Total (${esc(o.payment?.label || "")})</span><span>${fmt(o.totals?.total)}</span></div>
+      </div>
+      <div>
+        <h3>Cliente</h3>
+        <p><b>${esc(c.nombre)}</b></p>
+        <p>${esc(c.tel)} · <a href="mailto:${esc(c.mail)}">${esc(c.mail)}</a></p>
+        <h3 style="margin-top:10px">Entrega — ${esc(o.delivery?.label || "")}</h3>
+        <p>${place}</p>
+      </div>
+    </div>
+    ${mp ? `<div class="o-foot ${held ? "held" : ""}">
+      <span>Mercado Pago${mpMode(o) === "test" ? " (prueba)" : ""} · ${esc(MP_STATUS[o.payment.mp_status] || o.payment.mp_status || "sin datos")}</span>
+      ${held ? `<span class="badge b-held">Pago retenido en Mercado Pago</span>` : ""}
+      ${mpRefunded(o) && o.payment.mp_status !== "refunded" ? `<span class="badge b-refunded">Pago devuelto</span>` : ""}
+      ${held ? `<button class="btn danger" type="button" data-mp-refund>${refunding ? `Confirmar devolución de ${fmt(o.totals?.total)}` : "Devolver pago"}</button>` : ""}
+      ${held && refunding ? `<button class="btn ghost" type="button" data-mp-norefund>No devolver</button>` : ""}
+      ${o.payment.mp_id ? `<button class="btn ghost" type="button" data-mp-sync>Verificar pago</button>` : ""}
+    </div>` : ""}
+    ${o.status === "cancelado"
+      ? `<div class="o-foot"><span class="note" style="margin:0">Pedido cancelado: el stock fue devuelto.</span></div>`
+      : `<div class="o-foot">
+          <label class="vh" for="s-${esc(o.id)}">Estado</label>
+          <select id="s-${esc(o.id)}">${options.map(s => `<option value="${s}" ${s === (asking ? "cancelado" : o.status) ? "selected" : ""}>${STATUS_LABEL[s]}</option>`).join("")}</select>
+          <button class="btn ${asking ? "danger" : ""}" type="button" data-status>${asking ? "Confirmar cancelación (devuelve stock)" : "Actualizar estado"}</button>
+          ${asking ? `<button class="btn ghost" type="button" data-nocancel>No cancelar</button>` : ""}
+        </div>`}
+  </article>`;
+}
+
+function renderOrders() {
+  const list = data.orders.filter(o => filter === "todos" || o.status === filter);
+  const chips = ["todos", ...STATUSES].map(f => `<button class="chip" type="button" data-f="${f}" aria-pressed="${filter === f}">${f === "todos" ? "Todos" : STATUS_LABEL[f]}</button>`).join("");
+  $("#viewOrders").innerHTML = `<div class="chips">${chips}</div>`
+    + (list.length ? list.map(orderHTML).join("") : `<div class="empty">No hay pedidos en esta vista.</div>`);
+}
+
+/* ---------- finanzas ---------- */
+
+const RANGES = [["all", "Todo"], ["month", "Este mes"], ["d30", "Últimos 30 días"], ["year", "Este año"]];
+const EXPENSE_CATS = { mercaderia: "Mercadería", publicidad: "Publicidad", envios: "Envíos", packaging: "Packaging", comisiones: "Comisiones", otros: "Otros" };
+const localDay = (d = new Date()) => d.toLocaleDateString("sv");          // AAAA-MM-DD en hora local
+const monthLabel = key => new Date(Math.floor(key / 100), key % 100, 1).toLocaleDateString("es-AR", { month: "long", year: "numeric" });
+
+function rangeStart(range) {
+  const now = new Date();
+  if (range === "month") return new Date(now.getFullYear(), now.getMonth(), 1);
+  if (range === "year") return new Date(now.getFullYear(), 0, 1);
+  if (range === "d30") return new Date(now.getTime() - 30 * 864e5);
+  return new Date(0);
+}
+
+/**
+ * Números de la pestaña Finanzas.
+ * Ganancia = ventas cobradas − costo de proveedor de lo vendido − gastos. Las compras de mercadería no se
+ * restan de nuevo: su costo ya entra, prenda por prenda, cuando se vende. Los pedidos de prueba de
+ * Mercado Pago no son plata real y quedan afuera.
+ */
+function finStats(range) {
+  const from = rangeStart(range);
+  const inRange = data.orders.filter(o => new Date(o.createdAt) >= from);
+  const real = inRange.filter(o => mpMode(o) !== "test");
+  const money = o => Number(o.totals?.total) || 0;
+  const total = list => list.reduce((a, o) => a + money(o), 0);
+  const unitsOf = o => (o.items || []).reduce((b, i) => b + i.qty, 0);
+  const costBySlug = Object.fromEntries(data.products.map(p => [p.slug, p.cost]));
+  const noCost = new Set();
+  const itemCost = i => { const c = costBySlug[i.slug]; if (c == null) { noCost.add(i.name); return 0; } return c * i.qty; };
+  const costOf = o => (o.items || []).reduce((a, i) => a + itemCost(i), 0);
+
+  const paid = real.filter(o => o.status === "pagado" || o.status === "entregado");
+  const due = real.filter(o => o.status === "pendiente" || o.status === "confirmado");
+  const held = real.filter(mpHeld);
+  const refunded = real.filter(mpRefunded);
+  const expenses = (data.expenses || []).filter(e => new Date(e.date + "T00:00:00") >= from);
+  const running = expenses.filter(e => e.category !== "mercaderia");        // gastos que no son mercadería
+  const sum = list => list.reduce((a, e) => a + e.amount, 0);
+
+  const bucket = () => ({ orders: 0, units: 0, sales: 0, cost: 0, expenses: 0 });
+  const add = (map, key, label, fill) => { const g = map.get(key) || { label, ...bucket() }; fill(g); map.set(key, g); };
+  const monthKey = d => d.getFullYear() * 100 + d.getMonth();
+
+  const months = new Map(), methods = new Map(), models = new Map(), cats = new Map();
+  paid.forEach(o => {
+    const cost = costOf(o), d = new Date(o.createdAt);
+    add(months, monthKey(d), "", g => { g.orders++; g.units += unitsOf(o); g.sales += money(o); g.cost += cost; });
+    add(methods, o.payment?.id || "?", o.payment?.label || "Sin dato", g => { g.orders++; g.sales += money(o); });
+    (o.items || []).forEach(i => add(models, i.slug || i.name, i.name, g => { g.units += i.qty; g.sales += Number(i.subtotal) || 0; g.cost += itemCost(i); }));
+  });
+  running.forEach(e => add(months, monthKey(new Date(e.date + "T00:00:00")), "", g => { g.expenses += e.amount; }));
+  expenses.forEach(e => add(cats, e.category, EXPENSE_CATS[e.category] || e.category, g => { g.orders++; g.expenses += e.amount; }));
+
+  const sales = total(paid), cost = paid.reduce((a, o) => a + costOf(o), 0), spent = sum(running);
+  const stock = data.variants.reduce((a, v) => {
+    const p = data.products.find(x => x.slug === v.slug);
+    return { units: a.units + v.qty, cost: a.cost + v.qty * (p?.cost || 0), retail: a.retail + v.qty * (p?.price || 0) };
+  }, { units: 0, cost: 0, retail: 0 });
+
+  return {
+    sales, cost, spent, profit: sales - cost - spent, margin: sales ? (sales - cost - spent) / sales : null,
+    paidCount: paid.length, average: paid.length ? sales / paid.length : 0, units: paid.reduce((a, o) => a + unitsOf(o), 0),
+    due: total(due), dueCount: due.length, held: total(held), heldCount: held.length,
+    refunded: refunded.reduce((a, o) => a + (Number(o.payment?.mp_refunded_amount) || money(o)), 0), refundedCount: refunded.length,
+    cancelled: real.filter(o => o.status === "cancelado").length, orders: real.length, tests: inRange.length - real.length,
+    merchandise: sum(expenses.filter(e => e.category === "mercaderia")), stock,
+    noCost: [...noCost], modelsNoCost: data.products.filter(p => p.active && p.cost == null).map(p => p.name),
+    byMonth: [...months.entries()].sort((a, b) => b[0] - a[0]).map(([key, g]) => ({ ...g, label: monthLabel(key) })),
+    byMethod: [...methods.values()].sort((a, b) => b.sales - a.sales),
+    byModel: [...models.values()].sort((a, b) => b.sales - a.sales),
+    byCategory: [...cats.values()].sort((a, b) => b.expenses - a.expenses),
+    history: paid.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).map(o => ({ o, cost: costOf(o) })),
+    expenses,
+  };
+}
+
+const tile = (value, label, cls = "") => `<div class="${cls}"><b>${value}</b><span>${label}</span></div>`;
+/** Tabla simple: head es [título, esNúmero]; las celdas ya vienen escapadas. */
+const tableHTML = (title, head, rows, empty) => (title ? `<h2 class="sec-t">${title}</h2>` : "") + (rows.length
+  ? `<div class="t-wrap"><table class="t"><thead><tr>${head.map(([h, n]) => `<th${n ? ' class="n"' : ""} scope="col">${h}</th>`).join("")}</tr></thead>
+      <tbody>${rows.map(r => `<tr>${r.map((c, k) => `<td${head[k][1] ? ' class="n"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+  : `<p class="note">${empty}</p>`);
+
+function renderPay() {
+  const s = finStats(payRange);
+  const noSales = "Todavía no hay ventas cobradas en este período.";
+  const pct = n => n == null ? "–" : Math.round(n * 100) + "%";
+  const share = n => s.sales ? Math.round(n / s.sales * 100) + "%" : "–";
+  const signed = n => (n < 0 ? "−" : "") + fmt(Math.abs(n));
+  const gain = g => signed(g.sales - g.cost - (g.expenses || 0));
+  const notes = [
+    "Ganancia = ventas cobradas (pedidos en Pagado o Entregado) − costo de proveedor de lo vendido − gastos. Las compras de mercadería no se restan otra vez: su costo ya cuenta cuando la prenda se vende.",
+    s.noCost.length ? `<b>Falta el costo de proveedor de ${esc(s.noCost.join(", "))}</b>: sus ventas figuran con costo cero. Cargalo en Modelos y stock.` : "",
+    !s.noCost.length && s.modelsNoCost.length ? `Sin costo de proveedor cargado: ${esc(s.modelsNoCost.join(", "))}.` : "",
+    s.heldCount ? "Hay pagos de pedidos cancelados que siguen en Mercado Pago: devolvelos desde la pestaña Pedidos." : "",
+    s.tests ? `No se ${s.tests === 1 ? "cuenta 1 pedido" : `cuentan ${s.tests} pedidos`} de prueba de Mercado Pago.` : "",
+    data.orders.length >= 300 ? "Se consideran los últimos 300 pedidos." : "",
+  ].filter(Boolean);
+
+  $("#viewPay").innerHTML = `
+    <div class="chips">${RANGES.map(([id, label]) => `<button class="chip" type="button" data-range="${id}" aria-pressed="${payRange === id}">${label}</button>`).join("")}</div>
+
+    <h2 class="sec-t" style="margin-top:0">Resultado</h2>
+    <div class="sum stats">
+      ${tile(fmt(s.sales), "Ventas cobradas")}
+      ${tile(fmt(s.cost), "Costo de lo vendido")}
+      ${tile(fmt(s.spent), "Gastos")}
+      ${tile(signed(s.profit), `Ganancia (${pct(s.margin)} de las ventas)`, s.profit < 0 ? "bad" : "")}
+    </div>
+    ${notes.map(n => `<p class="note" style="margin-bottom:6px">${n}</p>`).join("")}
+
+    <h2 class="sec-t">Ventas y cobros</h2>
+    <div class="sum stats">
+      ${tile(s.paidCount, "Pedidos cobrados")}
+      ${tile(fmt(s.average), "Ticket promedio")}
+      ${tile(s.units, "Unidades vendidas")}
+      ${tile(`${s.cancelled} de ${s.orders}`, "Pedidos cancelados")}
+      ${tile(fmt(s.due), `Por cobrar (${s.dueCount})`)}
+      ${tile(fmt(s.held), `Retenido en Mercado Pago (${s.heldCount})`, s.heldCount ? "alert" : "")}
+      ${tile(fmt(s.refunded), `Devuelto (${s.refundedCount})`)}
+    </div>
+
+    <h2 class="sec-t">Mercadería</h2>
+    <div class="sum stats">
+      ${tile(fmt(s.merchandise), "Compras de mercadería")}
+      ${tile(s.stock.units, "Prendas en stock")}
+      ${tile(fmt(s.stock.cost), "Stock a costo")}
+      ${tile(fmt(s.stock.retail), "Stock a precio de lista")}
+    </div>
+    <p class="note">Compras de mercadería suma los gastos de esa categoría en el período. El stock es el de hoy.</p>
+
+    ${tableHTML("Por mes", [["Mes", 0], ["Pedidos", 1], ["Unidades", 1], ["Ventas", 1], ["Costo", 1], ["Gastos", 1], ["Ganancia", 1]],
+      s.byMonth.map(g => [esc(g.label), g.orders, g.units, fmt(g.sales), fmt(g.cost), fmt(g.expenses), gain(g)]), "Todavía no hay ventas ni gastos en este período.")}
+    ${tableHTML("Por modelo", [["Modelo", 0], ["Unidades", 1], ["Ventas", 1], ["Costo", 1], ["Ganancia", 1], ["Parte", 1]],
+      s.byModel.map(g => [esc(g.label), g.units, fmt(g.sales), fmt(g.cost), gain(g), share(g.sales)]), noSales)}
+    ${tableHTML("Por medio de pago", [["Medio", 0], ["Pedidos", 1], ["Ventas", 1], ["Parte", 1]],
+      s.byMethod.map(g => [esc(g.label), g.orders, fmt(g.sales), share(g.sales)]), noSales)}
+    ${tableHTML("Historial de ventas", [["Fecha", 0], ["Pedido", 0], ["Productos", 0], ["Medio", 0], ["Venta", 1], ["Costo", 1], ["Ganancia", 1]],
+      s.history.slice(0, 100).map(({ o, cost }) => [new Date(o.createdAt).toLocaleDateString("es-AR"), esc(o.id), esc((o.items || []).map(i => `${i.name} × ${i.qty}`).join(", ")), esc(o.payment?.label || ""), fmt(o.totals?.total), fmt(cost), signed((Number(o.totals?.total) || 0) - cost)]), noSales)}
+    ${s.history.length > 100 ? `<p class="note">Se muestran las últimas 100 ventas de ${s.history.length}.</p>` : ""}
+
+    <h2 class="sec-t">Gastos</h2>
+    <form class="form box" id="expenseForm" novalidate>
+      <div class="exp-grid">
+        <div><label for="ex-date">Fecha</label><input id="ex-date" name="date" type="date" value="${localDay()}" max="${localDay()}" required></div>
+        <div><label for="ex-cat">Categoría</label><select id="ex-cat" name="category">${Object.entries(EXPENSE_CATS).map(([id, label]) => `<option value="${id}">${label}</option>`).join("")}</select></div>
+        <div><label for="ex-desc">Detalle</label><input id="ex-desc" name="description" type="text" maxlength="200" placeholder="Ej.: 10 remeras a Plakito, anuncio de Instagram"></div>
+        <div><label for="ex-amount">Monto ($)</label><input id="ex-amount" name="amount" type="number" min="1" step="1" required></div>
+      </div>
+      <div class="err" role="alert"></div>
+      <div class="acts"><button class="btn" type="submit">Registrar gasto</button></div>
+    </form>
+    ${tableHTML("", [["Categoría", 0], ["Cantidad", 1], ["Total", 1]], s.byCategory.map(g => [esc(g.label), g.orders, fmt(g.expenses)]), "Todavía no hay gastos cargados en este período.")}
+    ${s.expenses.length ? tableHTML("Detalle de gastos", [["Fecha", 0], ["Categoría", 0], ["Detalle", 0], ["Monto", 1], ["", 1]],
+      s.expenses.slice(0, 200).map(e => [new Date(e.date + "T00:00:00").toLocaleDateString("es-AR"), esc(EXPENSE_CATS[e.category] || e.category), esc(e.description), fmt(e.amount),
+        `<button class="btn ${expAsk === e.id ? "danger" : "ghost"}" type="button" data-exp="${esc(e.id)}">${expAsk === e.id ? "Confirmar" : "Borrar"}</button>`]), "") : ""}`;
+}
+
+/* ---------- visitas ---------- */
+
+async function loadVisits() {
+  $("#viewVisits").innerHTML = `<div class="empty">Cargando visitas…</div>`;
+  const ok = await run(async () => { visits = await api(`visits?days=${visitDays}`); });
+  if (ok) renderVisits(); else $("#viewVisits").innerHTML = `<div class="empty">No se pudieron cargar las visitas.</div>`;
+}
+
+function renderVisits() {
+  const v = visits, days = v.days || [];
+  const max = Math.max(1, ...days.map(d => d.visitors));
+  const dayText = (iso, opts) => new Date(iso + "T00:00:00").toLocaleDateString("es-AR", opts);
+  const f = v.funnel || {};
+  const of = n => f.visitors ? Math.round(n / f.visitors * 100) + "%" : "–";
+  const name = slug => data.products.find(p => p.slug === slug)?.name || slug;
+  const nothing = "Todavía no hay visitas registradas en este período.";
+
+  $("#viewVisits").innerHTML = `
+    <div class="chips">${[7, 30, 90].map(n => `<button class="chip" type="button" data-days="${n}" aria-pressed="${visitDays === n}">Últimos ${n} días</button>`).join("")}</div>
+    <div class="sum stats">
+      ${tile(v.today ?? 0, "Visitantes hoy")}
+      ${tile(v.visitors ?? 0, "Visitantes en el período")}
+      ${tile(v.views ?? 0, "Páginas vistas")}
+      ${tile(f.visitors ? (f.orders / f.visitors * 100).toFixed(1).replace(".", ",") + "%" : "–", "Visitantes que compran")}
+    </div>
+
+    <h2 class="sec-t">Visitantes por día</h2>
+    <div class="chart">
+      <p class="chart-tip" id="visitTip" aria-live="polite">Pasá el cursor por una barra para ver el día.</p>
+      <div class="plot">
+        <div class="axis" aria-hidden="true"><span>${max}</span><span>0</span></div>
+        <div class="bars ${days.length > 45 ? "dense" : ""}" role="img" aria-label="Visitantes por día en los últimos ${visitDays} días. Máximo: ${max}.">
+          ${days.map((d, k) => `<button class="vbar" type="button" data-bar="${k}" title="${esc(dayText(d.day, { day: "numeric", month: "short" }))}: ${d.visitors}"><i style="height:${d.visitors ? Math.max(2, d.visitors / max * 100) : 0}%"></i></button>`).join("")}
+        </div>
+      </div>
+      <div class="xaxis" aria-hidden="true"><span>${days.length ? dayText(days[0].day, { day: "numeric", month: "short" }) : ""}</span><span>${days.length ? dayText(days[days.length - 1].day, { day: "numeric", month: "short" }) : ""}</span></div>
+    </div>
+    <details class="sub" style="margin-top:8px"><summary>Ver los días en tabla</summary>
+      ${tableHTML("", [["Día", 0], ["Visitantes", 1], ["Páginas vistas", 1]], days.slice().reverse().map(d => [esc(dayText(d.day, { weekday: "short", day: "numeric", month: "short" })), d.visitors, d.views]), nothing)}
+    </details>
+
+    ${tableHTML("Del ingreso a la compra", [["Etapa", 0], ["Visitantes", 1], ["Del total", 1]], f.visitors ? [
+      ["Entraron a la tienda", f.visitors, "100%"], ["Vieron un producto", f.product, of(f.product)], ["Agregaron al carrito", f.cart, of(f.cart)],
+      ["Llegaron a finalizar la compra", f.checkout, of(f.checkout)], ["Pedidos hechos", f.orders, of(f.orders)]] : [], nothing)}
+    ${tableHTML("Productos más vistos", [["Modelo", 0], ["Vistas", 1], ["Visitantes", 1]], (v.products || []).map(p => [esc(name(p.slug)), p.views, p.visitors]), nothing)}
+    ${tableHTML("De dónde llegan", [["Origen", 0], ["Visitantes", 1]], (v.referrers || []).map(r => [esc(r.referrer || "Directo o sin dato"), r.visitors]), nothing)}
+    ${tableHTML("Dispositivos", [["Dispositivo", 0], ["Visitantes", 1]], (v.devices || []).map(d => [esc(d.device || "Sin dato"), d.visitors]), nothing)}
+    <p class="note" style="margin-top:14px">Las visitas se cuentan desde el 5/12/2026, sin cookies ni datos personales: un visitante es un navegador en un día. Para que tus propias visitas no cuenten, abrí la tienda una vez con <b>?notrack=1</b> al final de la dirección.</p>`;
+}
+
+document.addEventListener("mouseover", e => showBar(e.target));
+document.addEventListener("focusin", e => showBar(e.target));
+function showBar(target) {
+  const bar = target.closest?.("[data-bar]");
+  const d = bar && visits?.days?.[Number(bar.dataset.bar)];
+  if (!d) return;
+  const dayText = new Date(d.day + "T00:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
+  $("#visitTip").innerHTML = `<b>${esc(dayText)}</b> · ${d.visitors} ${d.visitors === 1 ? "visitante" : "visitantes"} · ${d.views} ${d.views === 1 ? "página vista" : "páginas vistas"}`;
+}
+
+/* ---------- Mercado Pago ---------- */
+
+/* Las credenciales se escriben acá pero nunca vuelven del servidor: solo se informa si están cargadas y cómo terminan. */
+function renderMp() {
+  const mp = data.mp;
+  if (!mp) { $("#viewMp").innerHTML = `<div class="empty">No se pudo leer la configuración de Mercado Pago.</div>`; return; }
+  const ACTIVE = { off: "Apagado: la tienda no cobra con Mercado Pago.", test: "Modo prueba: solo cobra con tarjetas de prueba, entrando a la tienda con ?mp_test=1.", live: "Producción: los pagos con crédito y débito se cobran de verdad." };
+  const state = (k, what) => k[what === "token" ? "hasToken" : "hasSecret"]
+    ? `<b>Cargado</b>${what === "token" ? ` · termina en ${esc(k.tokenEnd)}${k.account ? ` · cuenta ${esc(k.account)}` : ""}${k.fromEnv ? " · tomado de los secretos de Supabase" : ""}` : ""}. Dejá el campo vacío para conservarlo.`
+    : `<b>Sin cargar.</b>`;
+  const keys = (id, title, k, hint) => `
+    <fieldset><legend>${title}</legend>
+      <p class="note" style="margin:0">${hint}</p>
+      <div><label for="mp-${id}-token">Access Token</label>
+        <input id="mp-${id}-token" name="${id}Token" type="password" autocomplete="off" spellcheck="false" maxlength="300" placeholder="APP_USR-…">
+        <p class="mp-state">${state(k, "token")}</p></div>
+      <div><label for="mp-${id}-secret">Clave secreta de Webhooks</label>
+        <input id="mp-${id}-secret" name="${id}Secret" type="password" autocomplete="off" spellcheck="false" maxlength="300">
+        <p class="mp-state">${state(k, "secret")}</p></div>
+    </fieldset>`;
+  const option = (value, label, detail) => `<label class="check"><input type="radio" name="mode" value="${value}" ${mp.mode === value ? "checked" : ""}> <span><b>${label}</b> — ${detail}</span></label>`;
+
+  $("#viewMp").innerHTML = `<form class="form wide" id="mpForm" novalidate autocomplete="off">
+    <fieldset><legend>Modo</legend>
+      <p class="note" style="margin:0">Ahora: <b>${ACTIVE[mp.active] || ""}</b>${mp.mode !== mp.active ? " Faltan las credenciales del modo elegido." : ""}</p>
+      <div class="radios">
+        ${option("off", "Apagado", "crédito y débito solo registran el pedido, sin cobrar.")}
+        ${option("test", "Prueba", "cobra con tarjetas de prueba y solo si la tienda se abre con ?mp_test=1.")}
+        ${option("live", "Producción", "todos los pagos con crédito y débito pasan por Mercado Pago y se cobran de verdad.")}
+      </div>
+    </fieldset>
+    ${keys("test", "Credenciales de prueba", mp.test, "Las de la cuenta de prueba (vendedor) de Mercado Pago.")}
+    ${keys("live", "Credenciales de producción", mp.live, "Las de la cuenta real, en Mercado Pago → Tus integraciones → Credenciales de producción.")}
+    <fieldset><legend>Avisos de pago</legend>
+      <p class="note" style="margin:0">En Mercado Pago → Tus integraciones → Webhooks, esta es la dirección que tiene que estar cargada, con el evento «Order». La clave secreta que muestra esa pantalla es la que va arriba.</p>
+      <p class="copy">${esc(mp.webhookUrl)}</p>
+    </fieldset>
+    <p class="err" role="alert"></p>
+    <div class="savebar"><button class="btn" type="submit">Guardar Mercado Pago</button></div>
+  </form>`;
+}
+
+async function saveMp(form) {
+  const f = new FormData(form);
+  const mode = String(f.get("mode") || "");
+  const text = k => String(f.get(k) ?? "").trim();
+  if (mode === "live" && data.mp?.mode !== "live" && form.dataset.ask !== "live") {
+    form.dataset.ask = "live";
+    form.querySelector("button[type=submit]").textContent = "Confirmar: cobrar de verdad";
+    throw new Error("Vas a pasar a producción: los clientes van a pagar con tarjetas reales. Tocá de nuevo para confirmar.");
+  }
+  const saved = await api("mp", { mode, testToken: text("testToken"), testSecret: text("testSecret"), liveToken: text("liveToken"), liveSecret: text("liveSecret") });
+  data.mp = saved.mp;
+  mpDirty = false;
+  renderMp();
+  if (saved.warnings?.length) $("#mpForm .err").textContent = "Guardado, con avisos: " + saved.warnings.join(" ");
+}
+
+/* ---------- contenido ---------- */
+
+/* La guía de talles se edita como texto: una fila por línea, celdas separadas por "|".
+   La primera línea son los títulos de las columnas. */
+const guideToText = g => [g.columns, ...g.rows].filter(r => r && r.length).map(r => r.join(" | ")).join("\n");
+function textToGuide(text, note) {
+  const lines = text.split("\n").map(l => l.split("|").map(c => c.trim())).filter(r => r.some(Boolean));
+  return { note, columns: lines[0] || [], rows: lines.slice(1) };
+}
+
+function checkGuide(g) {
+  if (g.rows.some(r => r.length > g.columns.length)) throw new Error("Guía de talles: hay filas con más celdas que títulos.");
+  return g;
+}
+
+function renderContent() {
+  const { pricing, content: c, sizeGuide: g } = data.settings;
+  const tile = { ...{"show": true, "kicker": "Lanzamiento WIDE WEAR", "title": "", "subtitle": "En efectivo y transferencia", "button": "Ver toda la tienda →", "showButton": true, "background": "#000000", "color": "#ffffff", "opacity": 100, "align": "left"}, ...(c.promoTile || {}) };
+  $("#viewContent").innerHTML = `<form id="contentForm" class="form wide">
+    <p class="note">Estos textos se muestran en la tienda. Un campo vacío no aparece.</p>
+
+    <fieldset><legend>Promoción</legend>
+      <label class="check"><input type="checkbox" name="promoActive" ${pricing.promoActive ? "checked" : ""}> Promoción activa (descuento en efectivo y transferencia)</label>
+      <div class="grid2">
+        <div><label for="c-pct">Descuento (%)</label><input id="c-pct" name="promoPercent" type="number" min="0" max="90" value="${pricing.promoPercent}" required></div>
+        <div><label for="c-special">Leyenda de la promoción</label><input id="c-special" name="promoSpecial" type="text" maxlength="120" value="${esc(c.promoSpecial)}"></div>
+      </div>
+      <div><label for="c-banner">Texto de la barra superior</label><input id="c-banner" name="banner" type="text" maxlength="120" value="${esc(c.banner)}"></div>
+    </fieldset>
+
+    <fieldset><legend>Entrega</legend>
+      <label class="check"><input type="checkbox" name="envioGratis" ${c.envioGratis ? "checked" : ""}> El envío a domicilio es gratis</label>
+      <div><label for="c-retiro">Retiro: dónde y cuándo</label><input id="c-retiro" name="retiroNote" type="text" maxlength="300" value="${esc(c.retiroNote)}"></div>
+      <div><label for="c-envio">Envío: costo y plazo</label><input id="c-envio" name="envioNote" type="text" maxlength="300" value="${esc(c.envioNote)}"></div>
+    </fieldset>
+
+    <fieldset><legend>Información</legend>
+      ${INFO_FIELDS.map(([k, label]) => `<div><label for="c-${k}">${label}</label><textarea id="c-${k}" name="info-${k}" rows="4" maxlength="3000">${esc(c.info[k])}</textarea></div>`).join("")}
+    </fieldset>
+
+    <fieldset><legend>Contacto y transferencia</legend>
+      <div class="grid2">
+        <div><label for="c-email">Correo de contacto</label><input id="c-email" name="email" type="email" maxlength="120" value="${esc(c.email)}"></div>
+        <div></div>
+        <div><label for="c-alias">Alias para transferencias</label><input id="c-alias" name="transferAlias" type="text" maxlength="60" value="${esc(c.transferAlias)}"></div>
+        <div><label for="c-titular">Titular de la cuenta</label><input id="c-titular" name="transferTitular" type="text" maxlength="80" value="${esc(c.transferTitular)}"></div>
+      </div>
+    </fieldset>
+
+    <fieldset><legend>Recuadro promocional de la colección</legend>
+      <label>Fotos del banner (una URL por línea)<textarea name="tilePhotos" rows="5" placeholder="https://...">${esc((tile.photos || []).join("\n"))}</textarea></label>
+      <label class="file">Agregar fotos <input id="tileFiles" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"></label>
+      <p class="note">Las fotos se muestran en el orden de la lista, cada 3 segundos. Para quitar o reordenar, editá las líneas. Sin fotos vuelve el recuadro original.</p>
+      <p class="note">Independiente del descuento real. El título vacío muestra el descuento activo automáticamente.</p>
+      <label class="check"><input type="checkbox" name="tileShow" ${tile.show ? "checked" : ""}> Mostrar recuadro</label>
+      <div><label>Encabezado<input name="tilekicker" maxlength="120" value="${esc(tile.kicker)}"></label></div>
+      <div><label>Título principal<input name="tiletitle" maxlength="120" value="${esc(tile.title)}"></label></div>
+      <div><label>Texto secundario<input name="tilesubtitle" maxlength="180" value="${esc(tile.subtitle)}"></label></div>
+      <div><label>Texto del botón<input name="tilebutton" maxlength="80" value="${esc(tile.button)}"></label></div>
+      <label class="check"><input type="checkbox" name="tileButton" ${tile.showButton ? "checked" : ""}> Mostrar texto del botón</label>
+      <div class="grid2"><label>Fondo<input type="color" name="tilebackground" value="${esc(tile.background)}"></label><label>Texto<input type="color" name="tilecolor" value="${esc(tile.color)}"></label></div>
+      <label>Opacidad del fondo (%)<input type="number" min="0" max="100" name="tileopacity" value="${esc(tile.opacity)}" required></label>
+      <label>Alineación del texto<select name="tilealign">${[["left","Izquierda"],["center","Centro"],["right","Derecha"]].map(([v,l])=>`<option value="${v}" ${tile.align===v?"selected":""}>${l}</option>`).join("")}</select></label>
+    </fieldset>
+
+    <fieldset><legend>Foto de portada</legend>
+      <input type="hidden" name="heroImage" value="${esc(c.heroImage)}">
+      <div class="hero-prev">${c.heroImage ? `<img src="${esc(c.heroImage)}" alt="Foto de portada actual">` : `<p class="note" style="margin:0">Sin foto: la portada muestra el logo.</p>`}</div>
+      <div class="acts">
+        <label class="file">Elegir foto <input type="file" accept="image/jpeg,image/png,image/webp" id="heroFile"></label>
+        ${c.heroImage ? `<button class="btn ghost" type="button" id="heroClear">Quitar foto</button>` : ""}
+      </div>
+    </fieldset>
+
+    <fieldset><legend>Guía de talles general</legend>
+      <p class="note">Se muestra en los modelos que no tienen una guía propia (se carga en la ficha de cada modelo). Una fila por línea, con las celdas separadas por <b>|</b>. La primera línea son los títulos. Ejemplo:<br>Talle | Ancho | Largo<br>M | 60 cm | 72 cm</p>
+      <div><label for="c-guide">Tabla</label><textarea id="c-guide" name="guide" rows="7" class="mono">${esc(guideToText(g))}</textarea></div>
+      <div><label for="c-gnote">Aclaración debajo de la tabla</label><input id="c-gnote" name="guideNote" type="text" maxlength="500" value="${esc(g.note)}"></div>
+    </fieldset>
+
+    <div class="err" id="contentErr" role="alert"></div>
+    <div class="savebar"><button class="btn" type="submit">Guardar contenido</button></div>
+  </form>`;
+}
+
+async function saveContent(form) {
+  const f = new FormData(form), get = k => String(f.get(k) ?? "").trim();
+  const payload = {
+    pricing: { list: data.settings.pricing.list, promoPercent: Number(get("promoPercent")), promoActive: f.get("promoActive") === "on" },
+    content: {
+      promoTile: { photos: get("tilePhotos").split(/\r?\n/).map(x=>x.trim()).filter(Boolean), show: f.get("tileShow") === "on", kicker: get("tilekicker"), title: get("tiletitle"), subtitle: get("tilesubtitle"), button: get("tilebutton"), showButton: f.get("tileButton") === "on", background: get("tilebackground"), color: get("tilecolor"), opacity: Number(get("tileopacity")), align: get("tilealign") },
+      banner: get("banner"), promoSpecial: get("promoSpecial"), heroImage: get("heroImage"),
+      envioGratis: f.get("envioGratis") === "on", retiroNote: get("retiroNote"), envioNote: get("envioNote"),
+      email: get("email"), transferAlias: get("transferAlias"), transferTitular: get("transferTitular"),
+      info: Object.fromEntries(INFO_FIELDS.map(([k]) => [k, get("info-" + k)]))
+    },
+    sizeGuide: checkGuide(textToGuide(String(f.get("guide") ?? ""), get("guideNote")))
+  };
+  const saved = await api("settings", payload);
+  data.settings = saved.settings;
+  contentDirty = false;
+  renderContent();
+}
+
+async function uploadHero(file) {
+  checkPhoto(file);
+  toast("Subiendo foto de portada...");
+  const small = await shrinkPhoto(file, 2000);
+  const name = `portada-${Date.now()}.${EXT[small.type]}`;
+  const { error } = await sb.storage.from(BUCKET).upload(`${SITE_FOLDER}/${name}`, small, { upsert: false, contentType: small.type });
+  if (error) throw new Error(error.message);
+  const url = photoUrl(SITE_FOLDER, name);
+  $("#contentForm [name=heroImage]").value = url;
+  $(".hero-prev").innerHTML = `<img src="${esc(url)}" alt="Foto de portada nueva">`;
+  contentDirty = true;
+}
+
+/* ---------- eventos ---------- */
+
+const TABS = { tabStock: "viewStock", tabOrders: "viewOrders", tabPay: "viewPay", tabVisits: "viewVisits", tabContent: "viewContent", tabMp: "viewMp" };
+
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+
+  if (TABS[b.id]) {
+    Object.entries(TABS).forEach(([tab, view]) => {
+      $("#" + tab).setAttribute("aria-selected", String(tab === b.id));
+      $("#" + view).hidden = tab !== b.id;
+    });
+    if (b.id === "tabVisits" && !visits) return loadVisits();
+    return;
+  }
+  if (b.id === "refresh") { contentDirty = false; mpDirty = false; return run(async () => { await load(); if (visits) await loadVisits(); }, "Actualizado"); }
+  if (b.dataset.range) { payRange = b.dataset.range; return renderPay(); }
+  if (b.dataset.days) { visitDays = Number(b.dataset.days); return loadVisits(); }
+  if (b.dataset.exp) {
+    const id = b.dataset.exp;
+    if (expAsk !== id) { expAsk = id; return renderPay(); }             // primer clic: pide confirmación
+    return run(async () => { await api("expense-delete", { id }); expAsk = null; await load(); }, "Gasto borrado");
+  }
+  if (b.id === "logout") return logout();
+  if (b.dataset.f) { filter = b.dataset.f; return renderOrders(); }
+
+  if (b.id === "heroClear") {
+    $("#contentForm [name=heroImage]").value = "";
+    $(".hero-prev").innerHTML = `<p class="note" style="margin:0">Sin foto: la portada muestra el logo.</p>`;
+    b.remove(); contentDirty = true;
+    return toast("Guardá el contenido para aplicar el cambio");
+  }
+
+  const prod = b.closest(".prod[data-slug]");
+  const slug = prod?.dataset.slug;
+
+  const row = b.closest(".row");
+  if (row && (b.hasAttribute("data-save") || b.hasAttribute("data-zero"))) {
+    const typed = row.querySelector("input").value.trim();
+    const qty = b.hasAttribute("data-zero") || typed === "" ? 0 : Number(typed);
+    return run(async () => { await api("stock", { key: row.dataset.key, qty }); await load(); }, "Stock guardado");
+  }
+
+  if (slug && b.hasAttribute("data-toggle")) {
+    const p = data.products.find(x => x.slug === slug);
+    return run(async () => { await api("model-update", { slug, active: !p.active }); await load(); }, p.active ? "Modelo oculto" : "Modelo visible");
+  }
+
+  if (slug && b.dataset.photoDel) {
+    if (b.dataset.armed !== "1") {                     // primer clic: pide confirmación en el mismo botón
+      b.dataset.armed = "1"; b.textContent = "¿Borrar?"; b.classList.add("danger"); b.classList.remove("ghost");
+      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Borrar"; b.classList.remove("danger"); b.classList.add("ghost"); } }, 4000);
+      return;
+    }
+    return run(async () => {
+      const { error } = await sb.storage.from(BUCKET).remove([`${slug}/${b.dataset.photoDel}`]);
+      if (error) throw new Error(error.message);
+      await loadPhotos(); renderStock();
+    }, "Foto borrada");
+  }
+
+  const ord = b.closest(".order");
+  if (ord && b.hasAttribute("data-mp-sync")) return run(async () => { await api("mp-sync", {id:ord.dataset.id}); await load(); }, "Pago consultado");
+  if (ord && b.hasAttribute("data-mp-norefund")) { refundAsk = null; return renderOrders(); }
+  if (ord && b.hasAttribute("data-mp-refund")) {
+    const id = ord.dataset.id;
+    if (refundAsk !== id) { refundAsk = id; return renderOrders(); }     // primer clic: pide confirmación
+    b.disabled = true;
+    const done = await run(async () => { await api("mp-refund", { id }); refundAsk = null; await load(); }, "Pago devuelto al comprador");
+    if (!done) { refundAsk = null; await run(load); }                   // muestra el estado real que quedó en Mercado Pago
+    return;
+  }
+  if (ord && b.hasAttribute("data-nocancel")) { cancelAsk = null; return renderOrders(); }
+  if (ord && b.hasAttribute("data-status")) {
+    const id = ord.dataset.id, status = ord.querySelector("select").value;
+    if (status === "cancelado" && cancelAsk !== id) { cancelAsk = id; return renderOrders(); }
+    return run(async () => { await api("order-status", { id, status }); cancelAsk = null; await load(); }, "Pedido actualizado");
+  }
+});
+
+document.addEventListener("submit", async e => {
+  const f = e.target;
+  if (f.id === "login") return;                        // tiene su propio manejador
+  e.preventDefault();
+  const btn = f.querySelector("button[type=submit]");
+  const d = new FormData(f), slug = f.closest(".prod[data-slug]")?.dataset.slug;
+  let action, ok;
+
+  if (f.id === "newModel") {
+    const name = String(d.get("name")).trim();
+    action = async () => {
+      await api("model", {
+        name, slug: slugify(name), color: String(d.get("color")).trim(), hex: d.get("hex"),
+        price: Number(d.get("price")), description: d.get("description"),
+        quantities: Object.fromEntries(SIZES.map(t => [t, Number(d.get(t))]))
+      });
+      await load();
+    };
+    ok = "Modelo creado";
+  } else if (f.hasAttribute("data-model")) {
+    action = async () => {
+      const sizeGuide = checkGuide(textToGuide(String(d.get("guide") ?? ""), String(d.get("guideNote") ?? "").trim()));
+      const cost = String(d.get("cost") ?? "").trim();
+      await api("model-update", { slug, price: Number(d.get("price")), cost: cost === "" ? null : Number(cost), description: d.get("description"), sizeGuide });
+      await load();
+    };
+    ok = "Modelo guardado";
+  } else if (f.hasAttribute("data-color")) {
+    action = async () => { await api("color", { slug, color: String(d.get("color")).trim(), hex: d.get("hex") }); await load(); };
+    ok = "Color agregado";
+  } else if (f.id === "contentForm") {
+    action = () => saveContent(f);
+    ok = "Contenido guardado";
+  } else if (f.id === "expenseForm") {
+    action = async () => {
+      await api("expense", { date: d.get("date"), category: d.get("category"), description: String(d.get("description")).trim(), amount: Number(d.get("amount")) });
+      await load();
+    };
+    ok = "Gasto registrado";
+  } else if (f.id === "mpForm") {
+    action = () => saveMp(f);
+    ok = "Mercado Pago guardado";
+  } else return;
+
+  btn.disabled = true;
+  try {
+    await action();
+    toast(ok);
+  } catch (err) {
+    const box = f.querySelector(".err");
+    if (box) box.textContent = err.message;
+    toast(err.message || "No se pudo guardar.");
+    if (err.status === 401 || err.status === 403) await logout(err.message);
+  } finally {
+    if (btn.isConnected) btn.disabled = false;
+  }
+});
+
+document.addEventListener("input", e => {
+  if (e.target.closest("#contentForm")) contentDirty = true;
+  if (e.target.closest("#mpForm")) mpDirty = true;
+});
+
+document.addEventListener("change", async e => {
+  const input = e.target;
+  if (input.id === "tileFiles" && input.files?.length) {
+    const files = [...input.files]; input.disabled = true;
+    await run(async () => {
+      for (const file of files) {
+        const isGif = file.type === "image/gif";
+        if (isGif) {
+          if (file.size > 15 * 1024 * 1024) throw new Error(`"${file.name}" supera el límite de 15 MB.`);
+        } else checkPhoto(file);
+        const small = isGif ? file : await shrinkPhoto(file, 1600);
+        const name = `banner-${crypto.randomUUID()}.${isGif ? "gif" : EXT[small.type]}`;
+        const {error} = await sb.storage.from(BUCKET).upload(`${SITE_FOLDER}/${name}`, small, {upsert:false, contentType:small.type});
+        if(error) throw new Error(error.message);
+        const field = $("#contentForm [name=tilePhotos]");
+        field.value = [field.value.trim(), photoUrl(SITE_FOLDER,name)].filter(Boolean).join("\n"); contentDirty = true;
+      }
+    }, "Fotos listas: guardá el contenido");
+    input.value = ""; input.disabled = false; return;
+  }
+  if (input.id === "heroFile" && input.files?.length) {
+    await run(() => uploadHero(input.files[0]), "Foto lista: guardá el contenido para aplicarla");
+    input.value = "";
+    return;
+  }
+  if (input.matches("[data-photo-slug]") && input.files?.length) {
+    const count = input.files.length;
+    await run(() => uploadPhotos(input.dataset.photoSlug, input.files), count === 1 ? "Foto subida" : `${count} fotos subidas`);
+    input.value = "";
+  }
+});
+
+window.addEventListener("beforeunload", e => { if (contentDirty) e.preventDefault(); });
+
+/* ---------- sesión ---------- */
+
+$("#login").addEventListener("submit", async e => {
+  e.preventDefault();
+  const btn = $("#login button[type=submit]");
+  btn.disabled = true;
+  btn.textContent = "Ingresando...";
+  $("#loginErr").textContent = "";
+  try {
+    const { data: result, error } = await sb.auth.signInWithPassword({ email: $("#email").value.trim(), password: $("#pw").value });
+    if (error) throw new Error(error.message === "Invalid login credentials" ? "Correo o contraseña incorrectos." : error.message);
+    if (!result.session) throw new Error("Supabase no devolvió una sesión.");
+    await load();
+  } catch (err) {
+    $("#loginErr").textContent = err.message || "No se pudo ingresar.";
+    if (err.status === 403) await sb.auth.signOut().catch(() => {});
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Entrar";
+  }
+});
+
+async function logout(message) {
+  try { await sb.auth.signOut(); } catch (err) { console.error("Error al cerrar sesión:", err); }
+  data = { variants: [], orders: [], products: [], settings: null };
+  photos = {}; cancelAsk = null; refundAsk = null; expAsk = null; visits = null; $("#viewVisits").innerHTML = ""; contentDirty = false; mpDirty = false;
+  $("#viewMp").innerHTML = "";                          // no dejar credenciales a medio escribir en pantalla
+  $("#app").hidden = true;
+  $("#hdrBtns").hidden = true;
+  $("#login").hidden = false;
+  $("#pw").value = "";
+  $("#loginErr").textContent = typeof message === "string" ? message : "";
+}
+
+/* Si ya había una sesión guardada, entra directo. */
+sb.auth.getSession().then(({ data: result }) => { if (result?.session) load().catch(() => {}); });
+
+})();
+</script>
+
+</body>
+</html>

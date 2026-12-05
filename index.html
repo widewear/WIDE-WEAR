@@ -735,6 +735,7 @@ async function loadStore(){
   CONFIG.shippingFree = c.envioGratis === true;
   CONFIG.transfer = { alias: c.transferAlias || "", holder: c.transferTitular || "" };
   CONFIG.sizeGuide = d.sizeGuide || CONFIG.sizeGuide;
+  CONFIG.mp = d.mp || "off";                       // Mercado Pago: "off", "test" (solo con ?mp_test=1) o "live"
   Object.keys(CONFIG.info).forEach(k => { CONFIG.info[k].text = info[k] || ""; });
   const notes = { retiro: c.retiroNote || "Coordinamos el punto de retiro con vos.", envio: c.envioNote || (CONFIG.shippingFree ? "Envío sin costo." : "Coordinamos el costo y el plazo con vos.") };
   CONFIG.deliveryMethods.forEach(m => { m.note = notes[m.id]; });
@@ -1373,19 +1374,20 @@ document.addEventListener("submit", async e => {
   const customer = { nombre:v("nombre"), tel:v("tel"), mail:v("mail"), prov:v("prov"), loc:v("loc"),
     dir: isPickup() ? "" : v("dir"), cp: isPickup() ? "" : v("cp") };
   const btn = f.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "Enviando…";
-  const mpTest = ["credito","debito"].includes(m.id) && mpTestMode;
+  // Con tarjeta se paga en Mercado Pago: siempre en producción, y en modo prueba solo si esta pestaña lo activó.
+  const mpPay = ["credito","debito"].includes(m.id) && (CONFIG.mp === "live" || mpTestMode);
   const fingerprint = JSON.stringify({customer,delivery:d.id,payment:m.id,items:state.cart});
   let attempt = JSON.parse(sessionStorage.getItem("ww_mp_attempt") || "null");
-  if(mpTest && (!attempt || attempt.fingerprint !== fingerprint)) { attempt={fingerprint,id:crypto.randomUUID()}; sessionStorage.setItem("ww_mp_attempt",JSON.stringify(attempt)); }
+  if(mpPay && (!attempt || attempt.fingerprint !== fingerprint)) { attempt={fingerprint,id:crypto.randomUUID()}; sessionStorage.setItem("ww_mp_attempt",JSON.stringify(attempt)); }
   const res = await INTEGRATIONS.processOrder({
-    ...(mpTest ? {mpTest:true,requestId:attempt.id} : {}),
+    ...(mpPay ? {requestId:attempt.id, ...(mpTestMode ? {mpTest:true} : {})} : {}),
     customer, delivery: d.id, payment: m.id, website: f.elements.website.value,
     items: state.cart.map(i => ({ slug:i.slug, color:i.color, size:i.size, qty:i.qty }))
   });
   if(res.status === "mp") { state.cart = []; saveCart(); sessionStorage.removeItem("ww_mp_attempt"); location.assign(res.url); return; }
-  if (res.status === "rejected" || mpTest) {
+  if (res.status === "rejected" || mpPay) {
     btn.disabled = false; btn.textContent = "Finalizar pedido";
-    const box = $("#coMsg"); box.textContent = res.message || "Mercado Pago no devolvió un enlace de pago. Revisá el pedido en administración antes de reintentar."; box.hidden = false; box.scrollIntoView({ block:"center" });
+    const box = $("#coMsg"); box.textContent = res.message || "No pudimos abrir Mercado Pago. Probá de nuevo en un momento."; box.hidden = false; box.scrollIntoView({ block:"center" });
     refreshStore();
     return;
   }
@@ -1411,8 +1413,24 @@ window.addEventListener("hashchange", () => { closeAll(); if (ready) renderRoute
   try { await loadStore(); }
   catch (e) { console.error(e); $("#main").innerHTML = `<div class="wrap" style="padding-block:80px"><h1 class="display page-title">Un momento</h1><p class="muted" style="margin:14px 0 24px">No pudimos cargar la tienda. Revisá tu conexión e intentá de nuevo.</p><button class="btn" type="button" onclick="location.reload()">Reintentar</button></div>`; return; }
   if(mpTestMode) { const notice=document.createElement("div"); notice.textContent="MODO PRUEBA MERCADO PAGO — no uses tarjetas reales | "; const exit=document.createElement("a"); exit.href="?mp_test=0"; exit.textContent="Salir del modo prueba"; exit.style.color="white"; notice.append(exit); notice.style.cssText="background:#222;color:white;text-align:center;padding:12px;font-weight:bold"; document.body.prepend(notice); }
-  const mpReturn = new URLSearchParams(location.search).get("mp");
-  if(mpReturn) { alert("Regresaste de Mercado Pago. El pago de prueba debe verificarse en administración. No vuelvas a pagar el mismo pedido."); }
+  // Vuelta desde Mercado Pago: un aviso en la página, y el parámetro se quita para que no reaparezca al recargar.
+  const mpReturn = mpParams.get("mp");
+  const mpText = {
+    success: "¡Gracias por tu compra! Mercado Pago nos está confirmando el pago; te escribimos para coordinar la entrega.",
+    pending: "Tu pago quedó pendiente en Mercado Pago. Apenas se acredite te escribimos para coordinar la entrega.",
+    failure: "El pago no se completó. Podés volver a armar tu pedido e intentarlo de nuevo."
+  }[mpReturn];
+  if (mpText) {
+    const box = document.createElement("div"); box.setAttribute("role", "status");
+    box.style.cssText = `background:${mpReturn === "failure" ? "#B3261E" : "#1E7B34"};color:#fff;padding:14px 16px;display:flex;gap:12px;justify-content:center;align-items:center;font-weight:600;text-align:center`;
+    const msg = document.createElement("span"); msg.textContent = mpText;
+    const close = document.createElement("button"); close.type = "button"; close.textContent = "Cerrar";
+    close.style.cssText = "background:none;border:1.5px solid #fff;color:#fff;padding:6px 12px;cursor:pointer;font:inherit;flex:none";
+    close.addEventListener("click", () => box.remove());
+    box.append(msg, close); document.body.prepend(box);
+    mpParams.delete("mp"); const rest = mpParams.toString();
+    history.replaceState(null, "", location.pathname + (rest ? "?" + rest : "") + location.hash);
+  }
   buildShell();                                   // de nuevo, ya con banner, contacto y enlaces cargados
   loadCart(); loadLastOrder(); renderCart(); ready = true; renderRoute();
 })();

@@ -437,6 +437,25 @@ legend {font-family:var(--display);font-size:1.4rem;letter-spacing:.04em;text-tr
 .hero-prev img {max-width:100%;max-height:240px;display:block;border:1px solid var(--soft)}
 .savebar {position:sticky;bottom:0;background:var(--bg);padding:12px 0;border-top:1px solid var(--line)}
 #viewContent {padding-bottom:20px}
+
+.sec-t {font-family:var(--display);font-size:1.4rem;letter-spacing:.04em;text-transform:uppercase;margin:24px 0 8px}
+.sum.stats {margin-block:0 6px}
+.sum .alert {border-color:var(--red)}
+.sum .alert b {color:var(--red)}
+.t-wrap {overflow-x:auto}
+table.t {width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line)}
+.t th,.t td {padding:9px 12px;text-align:left;border-bottom:1px solid var(--soft);white-space:nowrap}
+.t th {font-size:.62rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.t .n {text-align:right;font-variant-numeric:tabular-nums}
+.t tr:last-child td {border-bottom:0}
+.b-held {background:var(--red);font-size:.66rem;padding:6px 10px}
+.b-refunded {background:var(--muted)}
+.o-foot.held {background:rgba(179,38,30,.1);border-top-color:var(--red)}
+.mp-state {font-size:.8rem;color:var(--muted);margin:0}
+.mp-state b {color:var(--fg)}
+.radios {display:flex;flex-direction:column;gap:10px}
+.copy {font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem;word-break:break-all;background:var(--bg);border:1px solid var(--soft);padding:8px 10px;margin:0}
+#viewMp,#viewPay {padding-bottom:20px}
 </style>
 </head>
 
@@ -479,12 +498,16 @@ legend {font-family:var(--display);font-size:1.4rem;letter-spacing:.04em;text-tr
 <div class="tabs" role="tablist">
 <button class="tab" role="tab" id="tabStock" aria-selected="true" type="button">Modelos y stock</button>
 <button class="tab" role="tab" id="tabOrders" aria-selected="false" type="button">Pedidos</button>
+<button class="tab" role="tab" id="tabPay" aria-selected="false" type="button">Pagos</button>
 <button class="tab" role="tab" id="tabContent" aria-selected="false" type="button">Contenido</button>
+<button class="tab" role="tab" id="tabMp" aria-selected="false" type="button">Mercado Pago</button>
 </div>
 
 <div id="viewStock"></div>
 <div id="viewOrders" hidden></div>
+<div id="viewPay" hidden></div>
 <div id="viewContent" hidden></div>
+<div id="viewMp" hidden></div>
 </section>
 
 </main>
@@ -523,6 +546,9 @@ let photos = {};                 // slug -> [nombre de archivo]
 let filter = "todos";
 let cancelAsk = null;
 let contentDirty = false;        // hay cambios sin guardar en la pestaña Contenido
+let mpDirty = false;             // hay credenciales escritas y sin guardar en la pestaña Mercado Pago
+let refundAsk = null;            // pedido cuya devolución espera confirmación
+let payRange = "all";            // período de la pestaña Pagos
 
 function toast(message) {
   const t = $("#toast");
@@ -607,7 +633,9 @@ function render() {
     <div><b>${fmt(act.reduce((a, o) => a + (o.totals?.total || 0), 0))}</b><span>Total pedido</span></div>`;
   renderStock();
   renderOrders();
+  renderPay();
   if (!contentDirty) renderContent();
+  if (!mpDirty) renderMp();
 }
 
 /* ---------- modelos y stock ---------- */
@@ -747,10 +775,18 @@ async function uploadPhotos(slug, files) {
 
 /* ---------- pedidos ---------- */
 
+/* Mercado Pago en un pedido: con qué modo se creó y en qué quedó su pago. */
+const MP_STATUS = { creating: "sin iniciar", created: "esperando el pago", action_required: "esperando al comprador", processing: "procesando", processed: "pago acreditado", refunded: "pago devuelto", canceled: "cancelado en Mercado Pago", cancelled: "cancelado en Mercado Pago", expired: "vencido", failed: "pago rechazado" };
+const mpMode = o => o.payment?.mp_mode || (o.payment?.mp_test ? "test" : null);
+const mpRefunded = o => !!o.payment?.mp_refunded_at || o.payment?.mp_status === "refunded";
+const mpAccredited = o => o.payment?.mp_status === "processed" && o.payment?.mp_detail === "accredited" && !mpRefunded(o);
+const mpHeld = o => o.status === "cancelado" && mpAccredited(o);     // cancelado, pero la plata sigue en Mercado Pago
+
 function orderHTML(o) {
   const c = o.customer || {};
   const asking = cancelAsk === o.id;
-  const mp = !!o.payment?.mp_test;
+  const mp = !!mpMode(o);
+  const held = mpHeld(o), refunding = refundAsk === o.id;
   // Un pedido de Mercado Pago solo se puede cancelar o, ya pagado, marcar entregado: "pagado" lo decide Mercado Pago.
   const options = !mp ? STATUSES : o.status === "pagado" ? ["pagado", "entregado", "cancelado"] : [...new Set([o.status, "cancelado"])];
   const place = o.delivery?.id === "retiro" ? `${esc(c.loc)}, ${esc(c.prov)}` : `${esc(c.dir)}, ${esc(c.loc)}, ${esc(c.prov)} (CP ${esc(c.cp)})`;
@@ -774,7 +810,14 @@ function orderHTML(o) {
         <p>${place}</p>
       </div>
     </div>
-    ${mp ? `<div class="o-foot"><span>Mercado Pago (prueba) · ${esc(o.payment.mp_status || "pendiente")} ${esc(o.payment.mp_detail || "")}</span>${o.status === "cancelado" ? "" : `<button class="btn ghost" type="button" data-mp-sync>Verificar pago</button>`}</div>` : ""}
+    ${mp ? `<div class="o-foot ${held ? "held" : ""}">
+      <span>Mercado Pago${mpMode(o) === "test" ? " (prueba)" : ""} · ${esc(MP_STATUS[o.payment.mp_status] || o.payment.mp_status || "sin datos")}</span>
+      ${held ? `<span class="badge b-held">Pago retenido en Mercado Pago</span>` : ""}
+      ${mpRefunded(o) && o.payment.mp_status !== "refunded" ? `<span class="badge b-refunded">Pago devuelto</span>` : ""}
+      ${held ? `<button class="btn danger" type="button" data-mp-refund>${refunding ? `Confirmar devolución de ${fmt(o.totals?.total)}` : "Devolver pago"}</button>` : ""}
+      ${held && refunding ? `<button class="btn ghost" type="button" data-mp-norefund>No devolver</button>` : ""}
+      ${o.payment.mp_id ? `<button class="btn ghost" type="button" data-mp-sync>Verificar pago</button>` : ""}
+    </div>` : ""}
     ${o.status === "cancelado"
       ? `<div class="o-foot"><span class="note" style="margin:0">Pedido cancelado: el stock fue devuelto.</span></div>`
       : `<div class="o-foot">
@@ -791,6 +834,138 @@ function renderOrders() {
   const chips = ["todos", ...STATUSES].map(f => `<button class="chip" type="button" data-f="${f}" aria-pressed="${filter === f}">${f === "todos" ? "Todos" : STATUS_LABEL[f]}</button>`).join("");
   $("#viewOrders").innerHTML = `<div class="chips">${chips}</div>`
     + (list.length ? list.map(orderHTML).join("") : `<div class="empty">No hay pedidos en esta vista.</div>`);
+}
+
+/* ---------- pagos ---------- */
+
+const RANGES = [["all", "Todo"], ["month", "Este mes"], ["d30", "Últimos 30 días"], ["year", "Este año"]];
+
+function rangeStart(range) {
+  const now = new Date();
+  if (range === "month") return new Date(now.getFullYear(), now.getMonth(), 1);
+  if (range === "year") return new Date(now.getFullYear(), 0, 1);
+  if (range === "d30") return new Date(now.getTime() - 30 * 864e5);
+  return new Date(0);
+}
+
+/** Números de la pestaña Pagos. Los pedidos de prueba de Mercado Pago no son plata real y quedan afuera. */
+function payStats(orders, range) {
+  const from = rangeStart(range);
+  const inRange = orders.filter(o => new Date(o.createdAt) >= from);
+  const real = inRange.filter(o => mpMode(o) !== "test");
+  const total = list => list.reduce((a, o) => a + (Number(o.totals?.total) || 0), 0);
+  const units = list => list.reduce((a, o) => a + (o.items || []).reduce((b, i) => b + i.qty, 0), 0);
+  const paid = real.filter(o => o.status === "pagado" || o.status === "entregado");
+  const due = real.filter(o => o.status === "pendiente" || o.status === "confirmado");
+  const held = real.filter(mpHeld);
+  const refunded = real.filter(mpRefunded);
+
+  const group = (rows, keyOf) => {
+    const m = new Map();
+    rows.forEach(r => { const [key, label] = keyOf(r); const g = m.get(key) || { label, orders: 0, units: 0, total: 0 }; r.add(g); m.set(key, g); });
+    return [...m.entries()];
+  };
+  const byMethod = group(paid.map(o => ({ o, add: g => { g.orders++; g.total += Number(o.totals?.total) || 0; } })), r => [r.o.payment?.id || "?", r.o.payment?.label || "Sin dato"])
+    .map(([, g]) => g).sort((a, b) => b.total - a.total);
+  const byModel = group(paid.flatMap(o => (o.items || []).map(i => ({ i, add: g => { g.units += i.qty; g.total += Number(i.subtotal) || 0; } }))), r => [r.i.slug || r.i.name, r.i.name])
+    .map(([, g]) => g).sort((a, b) => b.total - a.total);
+  const byMonth = group(paid.map(o => ({ o, add: g => { g.orders++; g.units += (o.items || []).reduce((b, i) => b + i.qty, 0); g.total += Number(o.totals?.total) || 0; } })), r => {
+    const d = new Date(r.o.createdAt);
+    return [d.getFullYear() * 100 + d.getMonth(), d.toLocaleDateString("es-AR", { month: "long", year: "numeric" })];
+  }).sort((a, b) => b[0] - a[0]).map(([, g]) => g);
+
+  return {
+    collected: total(paid), paidCount: paid.length, average: paid.length ? total(paid) / paid.length : 0, units: units(paid),
+    due: total(due), dueCount: due.length, held: total(held), heldCount: held.length,
+    refunded: refunded.reduce((a, o) => a + (Number(o.payment?.mp_refunded_amount) || Number(o.totals?.total) || 0), 0), refundedCount: refunded.length,
+    cancelled: real.filter(o => o.status === "cancelado").length, orders: real.length, tests: inRange.length - real.length,
+    byMethod, byModel, byMonth,
+  };
+}
+
+function renderPay() {
+  const s = payStats(data.orders, payRange);
+  const tile = (value, label, cls = "") => `<div class="${cls}"><b>${value}</b><span>${label}</span></div>`;
+  const table = (title, head, rows) => `<h2 class="sec-t">${title}</h2>` + (rows.length
+    ? `<div class="t-wrap"><table class="t"><thead><tr>${head.map(([h, n]) => `<th${n ? ' class="n"' : ""} scope="col">${h}</th>`).join("")}</tr></thead>
+        <tbody>${rows.map(r => `<tr>${r.map((c, k) => `<td${head[k][1] ? ' class="n"' : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+    : `<p class="note">Todavía no hay ventas cobradas en este período.</p>`);
+  const share = n => s.collected ? Math.round(n / s.collected * 100) + "%" : "–";
+
+  $("#viewPay").innerHTML = `
+    <div class="chips">${RANGES.map(([id, label]) => `<button class="chip" type="button" data-range="${id}" aria-pressed="${payRange === id}">${label}</button>`).join("")}</div>
+    <div class="sum stats">
+      ${tile(fmt(s.collected), "Recaudado")}
+      ${tile(s.paidCount, "Pedidos cobrados")}
+      ${tile(fmt(s.average), "Ticket promedio")}
+      ${tile(s.units, "Unidades vendidas")}
+      ${tile(fmt(s.due), `Por cobrar (${s.dueCount})`)}
+      ${tile(fmt(s.held), `Retenido en Mercado Pago (${s.heldCount})`, s.heldCount ? "alert" : "")}
+      ${tile(fmt(s.refunded), `Devuelto (${s.refundedCount})`)}
+      ${tile(`${s.cancelled} de ${s.orders}`, "Pedidos cancelados")}
+    </div>
+    <p class="note">Recaudado suma los pedidos en estado Pagado o Entregado. ${s.heldCount ? "Hay pagos de pedidos cancelados que siguen en Mercado Pago: devolvelos desde la pestaña Pedidos. " : ""}${s.tests ? `No se ${s.tests === 1 ? "cuenta 1 pedido" : `cuentan ${s.tests} pedidos`} de prueba de Mercado Pago. ` : ""}${data.orders.length >= 300 ? "Se consideran los últimos 300 pedidos." : ""}</p>
+    ${table("Por medio de pago", [["Medio", 0], ["Pedidos", 1], ["Total", 1], ["Parte", 1]], s.byMethod.map(g => [esc(g.label), g.orders, fmt(g.total), share(g.total)]))}
+    ${table("Por modelo", [["Modelo", 0], ["Unidades", 1], ["Total", 1], ["Parte", 1]], s.byModel.map(g => [esc(g.label), g.units, fmt(g.total), share(g.total)]))}
+    ${table("Por mes", [["Mes", 0], ["Pedidos", 1], ["Unidades", 1], ["Total", 1]], s.byMonth.map(g => [esc(g.label), g.orders, g.units, fmt(g.total)]))}`;
+}
+
+/* ---------- Mercado Pago ---------- */
+
+/* Las credenciales se escriben acá pero nunca vuelven del servidor: solo se informa si están cargadas y cómo terminan. */
+function renderMp() {
+  const mp = data.mp;
+  if (!mp) { $("#viewMp").innerHTML = `<div class="empty">No se pudo leer la configuración de Mercado Pago.</div>`; return; }
+  const ACTIVE = { off: "Apagado: la tienda no cobra con Mercado Pago.", test: "Modo prueba: solo cobra con tarjetas de prueba, entrando a la tienda con ?mp_test=1.", live: "Producción: los pagos con crédito y débito se cobran de verdad." };
+  const state = (k, what) => k[what === "token" ? "hasToken" : "hasSecret"]
+    ? `<b>Cargado</b>${what === "token" ? ` · termina en ${esc(k.tokenEnd)}${k.account ? ` · cuenta ${esc(k.account)}` : ""}${k.fromEnv ? " · tomado de los secretos de Supabase" : ""}` : ""}. Dejá el campo vacío para conservarlo.`
+    : `<b>Sin cargar.</b>`;
+  const keys = (id, title, k, hint) => `
+    <fieldset><legend>${title}</legend>
+      <p class="note" style="margin:0">${hint}</p>
+      <div><label for="mp-${id}-token">Access Token</label>
+        <input id="mp-${id}-token" name="${id}Token" type="password" autocomplete="off" spellcheck="false" maxlength="300" placeholder="APP_USR-…">
+        <p class="mp-state">${state(k, "token")}</p></div>
+      <div><label for="mp-${id}-secret">Clave secreta de Webhooks</label>
+        <input id="mp-${id}-secret" name="${id}Secret" type="password" autocomplete="off" spellcheck="false" maxlength="300">
+        <p class="mp-state">${state(k, "secret")}</p></div>
+    </fieldset>`;
+  const option = (value, label, detail) => `<label class="check"><input type="radio" name="mode" value="${value}" ${mp.mode === value ? "checked" : ""}> <span><b>${label}</b> — ${detail}</span></label>`;
+
+  $("#viewMp").innerHTML = `<form class="form wide" id="mpForm" novalidate autocomplete="off">
+    <fieldset><legend>Modo</legend>
+      <p class="note" style="margin:0">Ahora: <b>${ACTIVE[mp.active] || ""}</b>${mp.mode !== mp.active ? " Faltan las credenciales del modo elegido." : ""}</p>
+      <div class="radios">
+        ${option("off", "Apagado", "crédito y débito solo registran el pedido, sin cobrar.")}
+        ${option("test", "Prueba", "cobra con tarjetas de prueba y solo si la tienda se abre con ?mp_test=1.")}
+        ${option("live", "Producción", "todos los pagos con crédito y débito pasan por Mercado Pago y se cobran de verdad.")}
+      </div>
+    </fieldset>
+    ${keys("test", "Credenciales de prueba", mp.test, "Las de la cuenta de prueba (vendedor) de Mercado Pago.")}
+    ${keys("live", "Credenciales de producción", mp.live, "Las de la cuenta real, en Mercado Pago → Tus integraciones → Credenciales de producción.")}
+    <fieldset><legend>Avisos de pago</legend>
+      <p class="note" style="margin:0">En Mercado Pago → Tus integraciones → Webhooks, esta es la dirección que tiene que estar cargada, con el evento «Order». La clave secreta que muestra esa pantalla es la que va arriba.</p>
+      <p class="copy">${esc(mp.webhookUrl)}</p>
+    </fieldset>
+    <p class="err" role="alert"></p>
+    <div class="savebar"><button class="btn" type="submit">Guardar Mercado Pago</button></div>
+  </form>`;
+}
+
+async function saveMp(form) {
+  const f = new FormData(form);
+  const mode = String(f.get("mode") || "");
+  const text = k => String(f.get(k) ?? "").trim();
+  if (mode === "live" && data.mp?.mode !== "live" && form.dataset.ask !== "live") {
+    form.dataset.ask = "live";
+    form.querySelector("button[type=submit]").textContent = "Confirmar: cobrar de verdad";
+    throw new Error("Vas a pasar a producción: los clientes van a pagar con tarjetas reales. Tocá de nuevo para confirmar.");
+  }
+  const saved = await api("mp", { mode, testToken: text("testToken"), testSecret: text("testSecret"), liveToken: text("liveToken"), liveSecret: text("liveSecret") });
+  data.mp = saved.mp;
+  mpDirty = false;
+  renderMp();
+  if (saved.warnings?.length) $("#mpForm .err").textContent = "Guardado, con avisos: " + saved.warnings.join(" ");
 }
 
 /* ---------- contenido ---------- */
@@ -894,7 +1069,7 @@ async function uploadHero(file) {
 
 /* ---------- eventos ---------- */
 
-const TABS = { tabStock: "viewStock", tabOrders: "viewOrders", tabContent: "viewContent" };
+const TABS = { tabStock: "viewStock", tabOrders: "viewOrders", tabPay: "viewPay", tabContent: "viewContent", tabMp: "viewMp" };
 
 document.addEventListener("click", async e => {
   const b = e.target.closest("button");
@@ -907,7 +1082,8 @@ document.addEventListener("click", async e => {
     });
     return;
   }
-  if (b.id === "refresh") { contentDirty = false; return run(load, "Actualizado"); }
+  if (b.id === "refresh") { contentDirty = false; mpDirty = false; return run(load, "Actualizado"); }
+  if (b.dataset.range) { payRange = b.dataset.range; return renderPay(); }
   if (b.id === "logout") return logout();
   if (b.dataset.f) { filter = b.dataset.f; return renderOrders(); }
 
@@ -948,6 +1124,15 @@ document.addEventListener("click", async e => {
 
   const ord = b.closest(".order");
   if (ord && b.hasAttribute("data-mp-sync")) return run(async () => { await api("mp-sync", {id:ord.dataset.id}); await load(); }, "Pago consultado");
+  if (ord && b.hasAttribute("data-mp-norefund")) { refundAsk = null; return renderOrders(); }
+  if (ord && b.hasAttribute("data-mp-refund")) {
+    const id = ord.dataset.id;
+    if (refundAsk !== id) { refundAsk = id; return renderOrders(); }     // primer clic: pide confirmación
+    b.disabled = true;
+    const done = await run(async () => { await api("mp-refund", { id }); refundAsk = null; await load(); }, "Pago devuelto al comprador");
+    if (!done) { refundAsk = null; await run(load); }                   // muestra el estado real que quedó en Mercado Pago
+    return;
+  }
   if (ord && b.hasAttribute("data-nocancel")) { cancelAsk = null; return renderOrders(); }
   if (ord && b.hasAttribute("data-status")) {
     const id = ord.dataset.id, status = ord.querySelector("select").value;
@@ -988,6 +1173,9 @@ document.addEventListener("submit", async e => {
   } else if (f.id === "contentForm") {
     action = () => saveContent(f);
     ok = "Contenido guardado";
+  } else if (f.id === "mpForm") {
+    action = () => saveMp(f);
+    ok = "Mercado Pago guardado";
   } else return;
 
   btn.disabled = true;
@@ -1004,7 +1192,10 @@ document.addEventListener("submit", async e => {
   }
 });
 
-document.addEventListener("input", e => { if (e.target.closest("#contentForm")) contentDirty = true; });
+document.addEventListener("input", e => {
+  if (e.target.closest("#contentForm")) contentDirty = true;
+  if (e.target.closest("#mpForm")) mpDirty = true;
+});
 
 document.addEventListener("change", async e => {
   const input = e.target;
@@ -1047,7 +1238,8 @@ $("#login").addEventListener("submit", async e => {
 async function logout(message) {
   try { await sb.auth.signOut(); } catch (err) { console.error("Error al cerrar sesión:", err); }
   data = { variants: [], orders: [], products: [], settings: null };
-  photos = {}; cancelAsk = null; contentDirty = false;
+  photos = {}; cancelAsk = null; refundAsk = null; contentDirty = false; mpDirty = false;
+  $("#viewMp").innerHTML = "";                          // no dejar credenciales a medio escribir en pantalla
   $("#app").hidden = true;
   $("#hdrBtns").hidden = true;
   $("#login").hidden = false;

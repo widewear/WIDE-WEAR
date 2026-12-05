@@ -4,6 +4,8 @@
      GET  bootstrap            todo lo que la tienda necesita para arrancar, en un solo pedido
      GET  catalog | stock      compatibilidad con la versión anterior de la tienda
      POST order                registra un pedido: recalcula precios y descuenta stock
+                               con tarjeta y Mercado Pago activo, devuelve el enlace de pago
+     POST mp-webhook           aviso de pago de Mercado Pago (llega reenviado por bright-function)
 
    Administración (sesión de Supabase + fila en admin_users)
      GET  admin/data           modelos, variantes con stock, pedidos y contenido
@@ -15,8 +17,12 @@
      POST admin/settings       precios, promoción, textos y guía de talles
      POST admin/purchase       registra una compra de mercadería
      GET  admin/purchases      historial de compras
+     POST admin/mp-sync        consulta a Mercado Pago el pago de un pedido
+     POST admin/mp-refund      devuelve el pago de un pedido cancelado
+     POST admin/mp             modo (apagado, prueba, producción) y credenciales de Mercado Pago
 
-   Precios, promoción y textos viven en la tabla site_settings; los modelos, en products. */
+   Precios, promoción y textos viven en la tabla site_settings; los modelos, en products.
+   Las credenciales de Mercado Pago viven en mp_config y nunca salen de esta función. */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -164,13 +170,16 @@ function publicProduct(p: Product, photos: string[]) {
 }
 
 async function bootstrap() {
-  const [settings, products] = await Promise.all([loadSettings(), loadProducts()]);
+  // Si la configuración de Mercado Pago no se puede leer, la tienda abre igual, sin cobro con tarjeta.
+  const quietMp = loadMp().catch((e) => { console.error("mp_config:", e?.message ?? e); return null; });
+  const [settings, products, mp] = await Promise.all([loadSettings(), loadProducts(), quietMp]);
   const visible = products.filter((p) => colorsOf(p).length);
   const photos = await Promise.all(visible.map((p) => photosOf(p.slug)));
   return json({
     pricing: settings.pricing,
     content: settings.content,
     sizeGuide: settings.sizeGuide,
+    mp: mp ? activeMode(mp) : "off",                                           // "off" | "test" | "live"
     products: visible.map((p, i) => publicProduct(p, photos[i])),
   });
 }
@@ -202,10 +211,14 @@ async function createOrder(req: Request) {
   if (!Object.hasOwn(PAYMENTS, body.payment)) throw fail(400, "Elegí un medio de pago.");
   if (!Object.hasOwn(DELIVERIES, body.delivery)) throw fail(400, "Elegí un método de entrega.");
   const card = ["credito", "debito"].includes(body.payment);
-  const mp = card && body.mpTest === true;
-  if (mp && (Deno.env.get("MP_MODE") !== "test" || !Deno.env.get("MP_ACCESS_TOKEN")?.startsWith("APP_USR-"))) throw fail(400, "Mercado Pago de prueba no está habilitado.");
+  // Mercado Pago: en producción cobra toda tarjeta; en prueba, solo si la tienda se abrió con ?mp_test=1.
+  const mpConfig = card ? await loadMp() : null;
+  const active = mpConfig ? activeMode(mpConfig) : "off";
+  const mpMode: MpMode | null = active === "live" ? "live" : active === "test" && body.mpTest === true ? "test" : null;
+  if (card && body.mpTest === true && !mpMode) throw fail(400, "Mercado Pago de prueba no está habilitado.");
+  const mp = mpMode !== null;
   const key = str(body.requestId, 36);
-  if (mp && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(key)) throw fail(400, "Identificador de pago inválido.");
+  if (mp && !UUID.test(key)) throw fail(mpMode === "live" ? 409 : 400, mpMode === "live" ? "Actualizá la página para pagar con tarjeta." : "Identificador de pago inválido.");
   const pickup = body.delivery === "retiro";
 
   const c = body.customer || {};
@@ -226,7 +239,7 @@ async function createOrder(req: Request) {
   const [settings, products] = await Promise.all([loadSettings(), loadProducts()]);
   const pricing = settings.pricing;
   const max = Math.min(10, Number(pricing.maxPerLine) || 10);         // ww_create_order rechaza más de 10 por línea
-  const discounted = !card && pricing.promoActive && pricing.promoMethods.includes(body.payment);
+  const discounted = pricing.promoActive && pricing.promoMethods.includes(body.payment);
 
   const merged = new Map<string, { p: Product; color: string; size: string; qty: number }>();
   for (const item of body.items) {
@@ -249,7 +262,7 @@ async function createOrder(req: Request) {
   const order = {
     id: "", createdAt: new Date().toISOString(), status: "pendiente", customer,
     delivery: { id: body.delivery, label: DELIVERIES[body.delivery] },
-    payment: { id: body.payment, label: PAYMENTS[body.payment], ...(mp ? { mp_test: true, mp_status: "creating" } : {}) },
+    payment: { id: body.payment, label: PAYMENTS[body.payment], ...(mp ? { mp_mode: mpMode, ...(mpMode === "test" ? { mp_test: true } : {}), mp_status: "creating" } : {}) },
     items: lines.map(({ productSku: _sku, ...rest }) => rest),
     totals: { list, discount: list - total, total },
   };
@@ -262,7 +275,7 @@ async function createOrder(req: Request) {
     if (!error) break;
     if (error.code === "23505" && mp) {
       const {data: old, error: lookup} = await db.from("orders").select("*").eq("order_code", order.id).single();
-      if (lookup || !old?.payment?.mp_test || old.customer.mail !== customer.mail || old.payment.id !== body.payment || old.status === "cancelado") throw fail(409, "No se puede reutilizar este intento.");
+      if (lookup || !orderMode(old?.payment) || old.customer.mail !== customer.mail || old.payment.id !== body.payment || old.status === "cancelado") throw fail(409, "No se puede reutilizar este intento.");
       return await startMp(old.order_code, old.customer.mail, old.totals.total, old.payment, key);
     }
     if (error.code === "23505" && attempt < 3) continue;
@@ -277,35 +290,217 @@ async function createOrder(req: Request) {
   return json({ ok: true, order });
 }
 
+/* ---------- Mercado Pago ---------- */
+
+type MpMode = "test" | "live";
+type MpConfig = { mode: "off" | MpMode; test: MpKeys; live: MpKeys };
+type MpKeys = { token: string; secret: string; account: string; fromEnv: boolean };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MP_API = "https://api.mercadopago.com";
+const STORE_URL = "https://widewear.github.io/WIDE-WEAR/";
+
+/** Configuración de Mercado Pago: la del panel (tabla mp_config) y, si falta, las variables de la función. */
+async function loadMp(): Promise<MpConfig> {
+  const { data, error } = await db.from("mp_config").select("*").eq("id", 1).maybeSingle();
+  if (error) throw error;
+  const envToken = Deno.env.get("MP_ACCESS_TOKEN") || "", envSecret = Deno.env.get("MP_WEBHOOK_SECRET") || "";
+  return {
+    mode: data?.mode ?? (Deno.env.get("MP_MODE") === "test" ? "test" : "off"),
+    test: { token: data?.test_token || envToken, secret: data?.test_secret || envSecret, account: data?.test_account || "", fromEnv: !data?.test_token && !!envToken },
+    live: { token: data?.live_token || "", secret: data?.live_secret || "", account: data?.live_account || "", fromEnv: false },
+  };
+}
+
+/** Modo en el que la tienda cobra de verdad: sin credenciales para el modo elegido, Mercado Pago queda apagado. */
+const activeMode = (c: MpConfig) => (c.mode !== "off" && c[c.mode].token ? c.mode : "off");
+
+/** Modo con el que se creó un pedido. Los primeros pedidos de prueba solo tienen mp_test. */
+const orderMode = (payment: any): MpMode | null =>
+  payment?.mp_mode === "live" || payment?.mp_mode === "test" ? payment.mp_mode : payment?.mp_test ? "test" : null;
+
+const mpHeaders = (token: string) => ({ Authorization: `Bearer ${token}`, "Content-Type": "application/json" });
+
 async function startMp(code: string, email: string, total: number, payment: any, key: string) {
-  if (payment.mp_url) return json({ok:true, checkout_url:payment.mp_url, order_code:code});
-  const base = "https://widewear.github.io/WIDE-WEAR/";
-  const response = await fetch("https://api.mercadopago.com/v1/orders", {
-    method:"POST", headers:{Authorization:`Bearer ${Deno.env.get("MP_ACCESS_TOKEN")}`, "Content-Type":"application/json", "X-Idempotency-Key":key},
-    body:JSON.stringify({type:"online", processing_mode:"manual", total_amount:Number(total).toFixed(2), external_reference:code, payer:{email}, description:"WIDE WEAR - prueba", expiration_time:"P1D", config:{online:{success_url:base+"?mp=success", failure_url:base+"?mp=failure", pending_url:base+"?mp=pending", auto_return:"all"}}})
+  if (payment.mp_url) return json({ ok: true, checkout_url: payment.mp_url, order_code: code });
+  const mode = orderMode(payment)!;
+  const token = (await loadMp())[mode].token;
+  if (!token) throw fail(409, "Mercado Pago no está configurado.");
+  const response = await fetch(`${MP_API}/v1/orders`, {
+    method: "POST", headers: { ...mpHeaders(token), "X-Idempotency-Key": key },
+    body: JSON.stringify({
+      type: "online", processing_mode: "manual", total_amount: Number(total).toFixed(2), external_reference: code, payer: { email },
+      description: mode === "test" ? "WIDE WEAR - prueba" : "WIDE WEAR", expiration_time: "P1D",
+      config: { online: { success_url: STORE_URL + "?mp=success", failure_url: STORE_URL + "?mp=failure", pending_url: STORE_URL + "?mp=pending", auto_return: "all" } },
+    }),
   });
-  const result = await response.json();
-  if (!response.ok || !result.id || !result.checkout_url) { console.error("MP create",response.status,result.error); throw fail(409, "No se pudo abrir Mercado Pago. Reintentá sin cambiar el carrito; el pedido de prueba quedó reservado."); }
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.id || !result.checkout_url) {
+    console.error("MP create", response.status, result.error);
+    throw fail(409, "No se pudo abrir Mercado Pago. Reintentá sin cambiar el carrito; tu pedido quedó reservado.");
+  }
   const url = new URL(result.checkout_url);
-  if (url.protocol !== "https:" || url.hostname !== "www.mercadopago.com.ar") throw fail(500,"URL de pago inesperada.");
-  const {error} = await db.from("orders").update({payment:{...payment,mp_id:result.id,mp_url:url.href,mp_status:"created"}}).eq("order_code",code);
-  if(error) throw error;
-  return json({ok:true,checkout_url:url.href,order_code:code});
+  if (url.protocol !== "https:" || url.hostname !== "www.mercadopago.com.ar") throw fail(500, "URL de pago inesperada.");
+  const { error } = await db.from("orders").update({ payment: { ...payment, mp_id: result.id, mp_url: url.href, mp_status: "created" } }).eq("order_code", code);
+  if (error) throw error;
+  return json({ ok: true, checkout_url: url.href, order_code: code });
+}
+
+/** Trae de Mercado Pago la orden de un pedido y verifica que sea la suya. */
+async function fetchMpOrder(o: any, token: string) {
+  const r = await fetch(`${MP_API}/v1/orders/${encodeURIComponent(o.payment.mp_id)}`, { headers: mpHeaders(token) });
+  if (!r.ok) throw fail(502, "No se pudo consultar Mercado Pago.");
+  const m = await r.json();
+  if (m.id !== o.payment.mp_id || m.external_reference !== o.order_code || m.currency !== "ARS" || Number(m.total_amount) !== Number(o.totals.total)) {
+    throw fail(409, "La orden de Mercado Pago no coincide con el pedido.");
+  }
+  return m;
+}
+
+const mpPaid = (m: any, o: any) => m.status === "processed" && m.status_detail === "accredited" && Number(m.total_paid_amount) === Number(o.totals.total);
+
+/**
+ * Guarda en el pedido el estado que informa Mercado Pago. Un pago acreditado pasa el pedido a "pagado";
+ * un pedido cancelado no cambia de estado, pero queda registrado que su pago está en Mercado Pago.
+ * Devuelve false si otro proceso modificó el pedido al mismo tiempo.
+ */
+async function recordMp(o: any, m: any, extra: Record<string, unknown> = {}) {
+  const paid = mpPaid(m, o);
+  const { data, error } = await db.from("orders").update({
+    payment: { ...o.payment, mp_status: m.status, mp_detail: m.status_detail, ...extra },
+    updated_at: new Date().toISOString(),
+    ...(paid && ["pendiente", "confirmado"].includes(o.status) ? { status: "pagado" } : {}),
+  }).eq("id", o.id).eq("status", o.status).select("id");
+  if (error) throw error;
+  return { paid, saved: !!data?.length };
+}
+
+async function mpOrderForAdmin(req: Request) {
+  const body = await readJson(req);
+  const { data: o, error } = await db.from("orders").select("*").eq("order_code", str(body.id, 40)).single();
+  const mode = orderMode(o?.payment);
+  if (error || !mode || !o.payment.mp_id) throw fail(400, "El pedido no tiene una orden de Mercado Pago registrada.");
+  const token = (await loadMp())[mode].token;
+  if (!token) throw fail(400, mode === "test" ? "Faltan las credenciales de prueba de Mercado Pago." : "Faltan las credenciales de producción de Mercado Pago.");
+  return { o, token };
 }
 
 async function syncMp(req: Request) {
-  const body = await readJson(req);
-  const {data:o,error} = await db.from("orders").select("*").eq("order_code",str(body.id,40)).single();
-  if(error || !o?.payment?.mp_test || !o.payment.mp_id) throw fail(400,"Pedido de prueba sin orden de Mercado Pago registrada.");
-  if(Deno.env.get("MP_MODE") !== "test" || !Deno.env.get("MP_ACCESS_TOKEN")?.startsWith("APP_USR-")) throw fail(400,"Entorno de prueba no disponible.");
-  const r=await fetch(`https://api.mercadopago.com/v1/orders/${encodeURIComponent(o.payment.mp_id)}`,{headers:{Authorization:`Bearer ${Deno.env.get("MP_ACCESS_TOKEN")}`}});
-  if(!r.ok) throw fail(502,"No se pudo consultar Mercado Pago.");
-  const m=await r.json();
-  if(m.id!==o.payment.mp_id || m.external_reference!==o.order_code || m.currency!=="ARS" || Number(m.total_amount)!==Number(o.totals.total)) throw fail(409,"La orden no coincide con el pedido.");
-  const paid=m.status==="processed" && m.status_detail==="accredited" && Number(m.total_paid_amount)===Number(o.totals.total);
-  const {error:err}=await db.from("orders").update({payment:{...o.payment,mp_status:m.status,mp_detail:m.status_detail}, ...(paid && ["pendiente","confirmado"].includes(o.status)?{status:"pagado"}:{})}).eq("id",o.id).eq("status",o.status);
-  if(err) throw err;
-  return json({ok:true, status:m.status, paid});
+  const { o, token } = await mpOrderForAdmin(req);
+  const m = await fetchMpOrder(o, token);
+  const { paid, saved } = await recordMp(o, m);
+  if (!saved) throw fail(409, "El pedido cambió mientras se consultaba. Probá de nuevo.");
+  return json({ ok: true, status: m.status, paid });
+}
+
+/** Devuelve al comprador el pago completo de un pedido cancelado. */
+async function refundMp(req: Request) {
+  const { o, token } = await mpOrderForAdmin(req);
+  if (o.status !== "cancelado") throw fail(400, "Cancelá el pedido antes de devolver el pago.");
+  if (o.payment.mp_refunded_at) throw fail(409, "Este pago ya fue devuelto.");
+  const m = await fetchMpOrder(o, token);
+  if (!mpPaid(m, o)) {
+    await recordMp(o, m);
+    throw fail(409, `Mercado Pago no tiene un pago acreditado para devolver (estado: ${str(m.status, 30)}).`);
+  }
+  const r = await fetch(`${MP_API}/v1/orders/${encodeURIComponent(o.payment.mp_id)}/refund`, {
+    method: "POST", headers: { ...mpHeaders(token), "X-Idempotency-Key": crypto.randomUUID() },
+  });
+  const result = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    console.error("MP refund", r.status, JSON.stringify(result.errors ?? result.error ?? result.message ?? "").slice(0, 500));
+    throw fail(502, "Mercado Pago rechazó la devolución. Revisá que la cuenta tenga saldo disponible y probá de nuevo.");
+  }
+  // El estado final se lee de Mercado Pago; si esa consulta falla, vale la respuesta de la devolución.
+  const after = await fetchMpOrder(o, token).catch(() => ({ status: result.status ?? "refunded", status_detail: result.status_detail ?? "refunded" }));
+  const { saved } = await recordMp(o, after, { mp_refunded_at: new Date().toISOString(), mp_refunded_amount: Number(o.totals.total) });
+  if (!saved) throw fail(409, "El pago se devolvió, pero el pedido cambió mientras tanto. Actualizá el panel y verificá el pago.");
+  return json({ ok: true, status: after.status });
+}
+
+/** Aviso de pago de Mercado Pago. Lo recibe la función bright-function y lo reenvía acá sin tocarlo. */
+async function mpWebhook(req: Request) {
+  const reply = (status: number, message: string) => json({ message }, status);
+  const config = await loadMp();
+  const id = new URL(req.url).searchParams.get("data.id");
+  const rid = req.headers.get("x-request-id");
+  const parts = Object.fromEntries((req.headers.get("x-signature") || "").split(",").map((s) => s.trim().split("=", 2)));
+  if (!id || !rid || !/^\d+$/.test(parts.ts || "") || !/^[a-f0-9]{64}$/i.test(parts.v1 || "")) return reply(401, "Invalid signature");
+
+  // La firma dice con qué credenciales se generó el aviso: las de prueba o las de producción.
+  const enc = new TextEncoder();
+  const signature = Uint8Array.from(parts.v1.match(/../g)!, (s: string) => parseInt(s, 16));
+  const manifest = enc.encode(`id:${id.toLowerCase()};request-id:${rid};ts:${parts.ts};`);
+  let mode: MpMode | null = null;
+  for (const candidate of ["live", "test"] as MpMode[]) {
+    const secret = config[candidate].secret;
+    if (!secret) continue;
+    const hmac = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+    if (await crypto.subtle.verify("HMAC", hmac, signature, manifest)) { mode = candidate; break; }
+  }
+  if (!mode) return reply(401, "Invalid signature");
+  const token = config[mode].token;
+  if (!token) return reply(503, "Configuration missing");
+
+  const body = await req.json().catch(() => ({}));
+  if (body.type !== "order" || String(body.data?.id).toLowerCase() !== id.toLowerCase()) return reply(400, "Invalid event");
+  const r = await fetch(`${MP_API}/v1/orders/${encodeURIComponent(id)}`, { headers: mpHeaders(token) });
+  if (!r.ok) return reply(502, "Order lookup failed");
+  const m = await r.json();
+  const { data: o, error } = await db.from("orders").select("id,order_code,status,payment,totals").eq("order_code", str(m.external_reference, 40)).maybeSingle();
+  if (error) throw error;
+  if (!o) return reply(200, "Unrelated order");
+  if (orderMode(o.payment) !== mode || !o.payment.mp_id) return reply(503, "Order not linked yet");
+  if (String(m.id).toLowerCase() !== id.toLowerCase() || m.id !== o.payment.mp_id || m.currency !== "ARS" || Number(m.total_amount) !== Number(o.totals.total)) return reply(409, "Order mismatch");
+  const { saved } = await recordMp(o, m);
+  return saved ? reply(200, "OK") : reply(503, "Concurrent update; retry");
+}
+
+/** Lo que el panel puede ver de la configuración: nunca las credenciales, solo si están y cómo terminan. */
+function mpSummary(c: MpConfig) {
+  const keys = (k: MpKeys) => ({ hasToken: !!k.token, tokenEnd: k.token ? k.token.slice(-4) : "", hasSecret: !!k.secret, account: k.account, fromEnv: k.fromEnv });
+  return { mode: c.mode, active: activeMode(c), test: keys(c.test), live: keys(c.live), webhookUrl: `${SUPABASE_URL}/functions/v1/bright-function` };
+}
+
+/** Pregunta a Mercado Pago de quién es un token. Rechaza los que Mercado Pago no reconoce. */
+async function mpAccount(token: string) {
+  const r = await fetch(`${MP_API}/users/me`, { headers: mpHeaders(token) }).catch(() => null);
+  if (!r) throw fail(502, "No se pudo consultar Mercado Pago. Probá de nuevo.");
+  if (r.status === 401 || r.status === 403) throw fail(400, "Mercado Pago no reconoce ese Access Token.");
+  if (!r.ok) throw fail(502, "No se pudo consultar Mercado Pago. Probá de nuevo.");
+  const me = await r.json().catch(() => ({}));
+  return { name: str(me.nickname || me.id || "", 80), isTestUser: Array.isArray(me.tags) && me.tags.includes("test_user") };
+}
+
+async function adminSaveMp(req: Request) {
+  const b = await readJson(req);
+  if (!["off", "test", "live"].includes(b.mode)) throw fail(400, "Elegí un modo.");
+  const current = await loadMp();
+  const row: Record<string, unknown> = { id: 1, mode: b.mode, updated_at: new Date().toISOString() };
+  const warnings: string[] = [];
+
+  for (const mode of ["test", "live"] as MpMode[]) {
+    const label = mode === "test" ? "de prueba" : "de producción";
+    const token = str(b[mode + "Token"], 300), secret = str(b[mode + "Secret"], 300);
+    if (token) {
+      if (!/^(APP_USR|TEST)-[A-Za-z0-9_-]{20,}$/.test(token)) throw fail(400, `El Access Token ${label} no tiene el formato de Mercado Pago (empieza con APP_USR-).`);
+      const account = await mpAccount(token);
+      if (mode === "live" && account.isTestUser) throw fail(400, "Ese Access Token es de una cuenta de prueba: no sirve para producción.");
+      if (mode === "test" && !account.isTestUser) warnings.push("El Access Token de prueba no parece de una cuenta de prueba: revisá que no sea el de producción.");
+      row[mode + "_token"] = token;
+      row[mode + "_account"] = account.name;
+    }
+    if (secret) {
+      if (secret.length < 16 || /\s/.test(secret)) throw fail(400, `La clave secreta ${label} no es válida.`);
+      row[mode + "_secret"] = secret;
+    }
+  }
+  if (b.mode === "live" && !(row.live_token || current.live.token)) throw fail(400, "Para pasar a producción cargá primero el Access Token de producción.");
+  if (b.mode === "live" && !(row.live_secret || current.live.secret)) warnings.push("Falta la clave secreta de producción: los pagos no se van a marcar solos, habrá que usar «Verificar pago».");
+
+  const { error } = await db.from("mp_config").upsert(row);
+  if (error) throw error;
+  return json({ ok: true, mp: mpSummary(await loadMp()), warnings });
 }
 
 /* ---------- administración ---------- */
@@ -322,9 +517,10 @@ async function requireAdmin(req: Request) {
 }
 
 async function adminData() {
-  const [settings, products, ordersRes] = await Promise.all([
+  const [settings, products, mp, ordersRes] = await Promise.all([
     loadSettings(),
     loadProducts(true),
+    loadMp(),
     db.from("orders").select("*, order_items(*)").order("created_at", { ascending: false }).limit(300),
   ]);
   if (ordersRes.error) throw ordersRes.error;
@@ -348,6 +544,7 @@ async function adminData() {
     variants, orders,
     products: products.map((p) => ({ slug: p.slug, name: p.name, price: p.price, description: p.description, active: p.active, colors: colorsOf(p), sizeGuide: p.sizeGuide })),
     settings,
+    mp: mpSummary(mp),
   });
 }
 
@@ -377,7 +574,7 @@ async function adminOrderStatus(req: Request) {
   if(lookup) throw lookup;
   // Pedido de Mercado Pago: "pagado" lo marca solo la verificación con Mercado Pago, nunca el panel.
   // Se puede cancelar siempre (devuelve el stock; no devuelve el dinero) y, una vez pagado, marcar entregado.
-  if (existing.payment?.mp_test && body.status !== "cancelado" && !(existing.status === "pagado" && body.status === "entregado")) {
+  if (orderMode(existing.payment) && body.status !== "cancelado" && !(existing.status === "pagado" && body.status === "entregado")) {
     throw fail(400, existing.status === "pagado" ? "Un pedido pagado por Mercado Pago solo puede pasar a entregado o cancelado." : "Pedido de Mercado Pago sin pago acreditado: verificá el pago o cancelalo.");
   }
   const { data, error } = await db.rpc("ww_update_order_status", { p_order_code: str(body.id, 40), p_status: body.status });
@@ -519,12 +716,15 @@ const PUBLIC_ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "GET catalog": legacyCatalog,
   "GET stock": legacyStock,
   "POST order": createOrder,
+  "POST mp-webhook": mpWebhook,
 };
 const ADMIN_ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "GET admin/data": adminData,
   "POST admin/stock": adminSetStock,
   "POST admin/order-status": adminOrderStatus,
   "POST admin/mp-sync": syncMp,
+  "POST admin/mp-refund": refundMp,
+  "POST admin/mp": adminSaveMp,
   "POST admin/model": adminAddModel,
   "POST admin/model-update": adminUpdateModel,
   "POST admin/color": adminAddColor,

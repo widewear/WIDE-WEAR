@@ -38,11 +38,15 @@ Necesita un token de acceso de Supabase, que nunca debe subirse al repositorio (
 
 `catalog.json` y la función `rapid-handler` pertenecen a la versión anterior. Siguen en línea para las páginas que hayan quedado en caché; se pueden borrar cuando ya nadie las use.
 
-## Mercado Pago (modo prueba)
+## Mercado Pago
 
-Con `?mp_test=1` en la dirección de la tienda, crédito y débito crean el pedido con código `MP-<uuid>` y redirigen a Mercado Pago.
-`bright-function` recibe el aviso de pago, valida la firma y marca el pedido como pagado; en el panel, "Verificar pago" hace la misma consulta a mano.
-Un pedido de Mercado Pago se puede cancelar siempre (devuelve el stock, no el dinero) y pasar a entregado una vez pagado.
-Las credenciales están en los secretos de Supabase: `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` y `MP_MODE` (`test`).
+El modo (apagado, prueba o producción) y las credenciales se cargan en el panel, pestaña **Mercado Pago**. Se guardan en la tabla `mp_config`, que solo lee `ww-api`; el panel nunca las vuelve a recibir. Si la tabla no tiene credenciales de prueba, se usan los secretos de Supabase `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`.
+
+- **Prueba:** crédito y débito van a Mercado Pago solo si la tienda se abre con `?mp_test=1`.
+- **Producción:** todo pago con crédito o débito va a Mercado Pago.
+- El pedido se crea con código `MP-<uuid>` y descuenta stock antes de pagar. Si el pago no llega, hay que cancelarlo para reponer el stock.
+- `bright-function` recibe el aviso de pago y lo reenvía a `ww-api/mp-webhook`, que valida la firma y marca el pedido como pagado. En el panel, "Verificar pago" hace la misma consulta a mano.
+- Un pedido de Mercado Pago se puede cancelar siempre y pasar a entregado una vez pagado. Si se cancela con el pago acreditado, el panel lo marca como "Pago retenido en Mercado Pago" y ofrece "Devolver pago" (reembolso total).
+- La pestaña **Pagos** del panel suma lo recaudado (pedidos en Pagado o Entregado) y no cuenta los pedidos de prueba.
 
 Si se cambia el backend desde el panel de Supabase, hay que copiar el código a este repositorio: un despliegue desde acá reemplaza lo que esté en línea.

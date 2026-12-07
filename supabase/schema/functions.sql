@@ -1,4 +1,9 @@
--- Funciones del esquema public (copia de solo lectura tomada el 2026-12-04)
+-- Funciones del esquema public (copia de solo lectura tomada el 2026-12-07)
+--
+-- Stock: un pedido no descuenta stock al crearse. El disparador ww_stock_status_trigger
+-- (BEFORE UPDATE OF status ON public.orders, función ww_stock_on_status) lo descuenta cuando el pedido
+-- pasa a "pagado" y lo repone si después se cancela. Si al pagar no alcanza el stock, el pedido queda
+-- pagado con orders.stock_conflict = true y no se puede marcar entregado.
 
 CREATE OR REPLACE FUNCTION public.is_ww_admin()
  RETURNS boolean
@@ -12,6 +17,7 @@ AS $function$
     WHERE user_id = (SELECT auth.uid())
   );
 $function$;
+
 
 CREATE OR REPLACE FUNCTION public.ww_add_model(p_slug text, p_name text, p_color text, p_hex text, p_price integer, p_description text, p_quantities jsonb)
  RETURNS void
@@ -32,6 +38,7 @@ begin
   end loop;
 end $function$;
 
+
 CREATE OR REPLACE FUNCTION public.ww_create_order(p_order jsonb, p_items jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -39,113 +46,101 @@ CREATE OR REPLACE FUNCTION public.ww_create_order(p_order jsonb, p_items jsonb)
  SET search_path TO ''
 AS $function$
 DECLARE
-  v_order_id UUID;
-  v_item JSONB;
-  v_variant UUID;
-  v_stock INTEGER;
-  v_qty INTEGER;
-  v_previous INTEGER;
-  v_code TEXT;
+    v_order_id uuid;
+    v_item jsonb;
+    v_variant uuid;
+    v_stock integer;
+    v_qty integer;
+    v_code text;
 BEGIN
-  IF jsonb_typeof(p_items) <> 'array'
-     OR jsonb_array_length(p_items) < 1
-     OR jsonb_array_length(p_items) > 30 THEN
-    RAISE EXCEPTION 'Carrito inválido';
-  END IF;
-
-  v_code := p_order->>'id';
-
-  IF v_code IS NULL OR length(v_code) > 40 THEN
-    RAISE EXCEPTION 'Identificador inválido';
-  END IF;
-
-  INSERT INTO public.orders (
-    order_code, customer, delivery, payment, totals
-  )
-  VALUES (
-    v_code,
-    COALESCE(p_order->'customer', '{}'::jsonb),
-    COALESCE(p_order->'delivery', '{}'::jsonb),
-    COALESCE(p_order->'payment', '{}'::jsonb),
-    COALESCE(p_order->'totals', '{}'::jsonb)
-  )
-  RETURNING id INTO v_order_id;
-
-  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items)
-  LOOP
-    v_qty := (v_item->>'qty')::INTEGER;
-
-    IF v_qty < 1 OR v_qty > 10 THEN
-      RAISE EXCEPTION 'Cantidad inválida';
+    IF jsonb_typeof(p_items) IS DISTINCT FROM 'array' THEN
+        RAISE EXCEPTION 'Carrito inválido';
     END IF;
 
-    SELECT pv.id, i.quantity
-    INTO v_variant, v_stock
-    FROM public.product_variants pv
-    JOIN public.products p ON p.id = pv.product_id
-    JOIN public.colors c ON c.id = pv.color_id
-    JOIN public.sizes s ON s.id = pv.size_id
-    JOIN public.inventory i ON i.variant_id = pv.id
-    WHERE p.sku = v_item->>'productSku'
-      AND c.name = v_item->>'color'
-      AND s.name = v_item->>'size'
-      AND pv.active = TRUE
-      AND p.active = TRUE
-    FOR UPDATE OF i;
-
-    IF v_variant IS NULL THEN
-      RAISE EXCEPTION 'Variante inexistente';
+    IF jsonb_array_length(p_items) NOT BETWEEN 1 AND 30 THEN
+        RAISE EXCEPTION 'Carrito inválido';
     END IF;
 
-    IF v_stock < v_qty THEN
-      RAISE EXCEPTION 'STOCK_INSUFICIENTE: %',
-        v_item->>'name';
+    v_code := p_order->>'id';
+
+    IF v_code IS NULL OR length(v_code) > 40 THEN
+        RAISE EXCEPTION 'Identificador inválido';
     END IF;
 
-    v_previous := v_stock;
-
-    UPDATE public.inventory
-    SET quantity = quantity - v_qty,
-        updated_at = NOW()
-    WHERE variant_id = v_variant;
-
-    INSERT INTO public.order_items (
-      order_id, variant_id, product_slug,
-      product_name, color_name, size_label,
-      quantity, list_unit_price, unit_price, subtotal
+    INSERT INTO public.orders (
+        order_code, customer, delivery, payment, totals
     )
     VALUES (
-      v_order_id, v_variant,
-      v_item->>'slug',
-      v_item->>'name',
-      v_item->>'color',
-      v_item->>'size',
-      v_qty,
-      (v_item->>'listUnit')::INTEGER,
-      (v_item->>'unit')::INTEGER,
-      (v_item->>'subtotal')::INTEGER
-    );
-
-    INSERT INTO public.stock_movements (
-      variant_id, movement_type, quantity_change,
-      previous_stock, new_stock, reason, reference_id
+        v_code,
+        COALESCE(p_order->'customer', '{}'::jsonb),
+        COALESCE(p_order->'delivery', '{}'::jsonb),
+        COALESCE(p_order->'payment', '{}'::jsonb),
+        COALESCE(p_order->'totals', '{}'::jsonb)
     )
-    VALUES (
-      v_variant, 'sale_online', -v_qty,
-      v_previous, v_previous - v_qty,
-      'Pedido online ' || v_code, v_order_id
+    RETURNING id INTO v_order_id;
+
+    FOR v_item IN
+        SELECT value FROM jsonb_array_elements(p_items)
+    LOOP
+        v_qty := (v_item->>'qty')::integer;
+
+        IF v_qty IS NULL OR v_qty NOT BETWEEN 1 AND 10 THEN
+            RAISE EXCEPTION 'Cantidad inválida';
+        END IF;
+
+        SELECT pv.id, i.quantity
+        INTO v_variant, v_stock
+        FROM public.product_variants pv
+        JOIN public.products p ON p.id = pv.product_id
+        JOIN public.colors c ON c.id = pv.color_id
+        JOIN public.sizes s ON s.id = pv.size_id
+        JOIN public.inventory i ON i.variant_id = pv.id
+        WHERE p.sku = v_item->>'productSku'
+          AND c.name = v_item->>'color'
+          AND s.name = v_item->>'size'
+          AND pv.active = true
+          AND p.active = true;
+
+        IF v_variant IS NULL THEN
+            RAISE EXCEPTION 'Variante inexistente';
+        END IF;
+
+        IF v_stock < v_qty + COALESCE((
+            SELECT SUM(quantity)
+            FROM public.order_items
+            WHERE order_id = v_order_id
+              AND variant_id = v_variant
+        ), 0) THEN
+            RAISE EXCEPTION 'STOCK_INSUFICIENTE: %',
+                v_item->>'name';
+        END IF;
+
+        INSERT INTO public.order_items (
+            order_id, variant_id, product_slug,
+            product_name, color_name, size_label,
+            quantity, list_unit_price, unit_price, subtotal
+        )
+        VALUES (
+            v_order_id, v_variant,
+            v_item->>'slug',
+            v_item->>'name',
+            v_item->>'color',
+            v_item->>'size',
+            v_qty,
+            (v_item->>'listUnit')::integer,
+            (v_item->>'unit')::integer,
+            (v_item->>'subtotal')::integer
+        );
+    END LOOP;
+
+    RETURN jsonb_build_object(
+        'ok', true,
+        'id', v_code,
+        'database_id', v_order_id
     );
-
-    v_variant := NULL;
-  END LOOP;
-
-  RETURN jsonb_build_object(
-    'ok', TRUE,
-    'id', v_code,
-    'database_id', v_order_id
-  );
 END;
 $function$;
+
 
 CREATE OR REPLACE FUNCTION public.ww_ensure_variant(p_name text, p_color text, p_size text)
  RETURNS uuid
@@ -166,6 +161,7 @@ begin
   if not exists(select 1 from inventory where variant_id=vid) then insert into inventory(variant_id,quantity) values(vid,0); end if;
   return vid;
 end $function$;
+
 
 CREATE OR REPLACE FUNCTION public.ww_register_purchase(p_variant_id uuid, p_quantity integer, p_unit_cost numeric, p_supplier text DEFAULT NULL::text, p_notes text DEFAULT NULL::text)
  RETURNS jsonb
@@ -218,6 +214,7 @@ BEGIN
   );
 END;
 $function$;
+
 
 CREATE OR REPLACE FUNCTION public.ww_register_stock_purchase(p_variant_id uuid, p_quantity integer)
  RETURNS jsonb
@@ -272,6 +269,7 @@ BEGIN
 END;
 $function$;
 
+
 CREATE OR REPLACE FUNCTION public.ww_set_stock(p_variant_id uuid, p_quantity integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -320,6 +318,142 @@ BEGIN
   );
 END;
 $function$;
+
+
+CREATE OR REPLACE FUNCTION public.ww_stock_on_status()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+    r RECORD;
+    anterior integer;
+BEGIN
+    IF NEW.status = OLD.status THEN
+        RETURN NEW;
+    END IF;
+
+    IF OLD.status = 'cancelado' THEN
+        RAISE EXCEPTION 'Pedido cancelado';
+    END IF;
+
+    IF OLD.status IN ('pagado', 'entregado')
+       AND NEW.status IN ('pendiente', 'confirmado') THEN
+        RAISE EXCEPTION 'El pedido ya fue pagado';
+    END IF;
+
+    IF NEW.status = 'entregado' THEN
+        IF OLD.status <> 'pagado'
+           OR OLD.stock_conflict THEN
+            RAISE EXCEPTION
+                'El pedido requiere pago y stock disponible';
+        END IF;
+    END IF;
+
+    IF NEW.status = 'pagado'
+       AND OLD.status NOT IN ('pagado', 'entregado') THEN
+
+        -- Bloquear variantes para evitar descuentos simultáneos.
+        PERFORM i.variant_id
+        FROM public.inventory i
+        WHERE i.variant_id IN (
+            SELECT variant_id
+            FROM public.order_items
+            WHERE order_id = NEW.id
+        )
+        ORDER BY i.variant_id
+        FOR UPDATE;
+
+        -- Registrar el pago aunque exista falta de stock.
+        IF EXISTS (
+            SELECT 1
+            FROM (
+                SELECT variant_id, SUM(quantity) AS qty
+                FROM public.order_items
+                WHERE order_id = NEW.id
+                GROUP BY variant_id
+            ) x
+            LEFT JOIN public.inventory i
+              ON i.variant_id = x.variant_id
+            WHERE i.variant_id IS NULL
+               OR i.quantity < x.qty
+        ) THEN
+            NEW.stock_conflict := true;
+            RETURN NEW;
+        END IF;
+
+        FOR r IN
+            SELECT variant_id,
+                   SUM(quantity)::integer AS qty
+            FROM public.order_items
+            WHERE order_id = NEW.id
+            GROUP BY variant_id
+            ORDER BY variant_id
+        LOOP
+            UPDATE public.inventory
+            SET quantity = quantity - r.qty,
+                updated_at = NOW()
+            WHERE variant_id = r.variant_id
+            RETURNING quantity + r.qty INTO anterior;
+
+            INSERT INTO public.stock_movements (
+                variant_id, movement_type,
+                quantity_change, previous_stock,
+                new_stock, reason, reference_id
+            )
+            VALUES (
+                r.variant_id, 'sale_online',
+                -r.qty, anterior, anterior - r.qty,
+                'Pago confirmado ' || NEW.order_code,
+                NEW.id
+            );
+        END LOOP;
+
+        NEW.stock_conflict := false;
+    END IF;
+
+    IF NEW.status = 'cancelado' THEN
+        FOR r IN
+            SELECT variant_id,
+                   (-SUM(quantity_change))::integer AS qty
+            FROM public.stock_movements
+            WHERE reference_id = NEW.id
+              AND movement_type IN (
+                  'sale_online', 'cancellation'
+              )
+            GROUP BY variant_id
+            HAVING SUM(quantity_change) < 0
+            ORDER BY variant_id
+        LOOP
+            UPDATE public.inventory
+            SET quantity = quantity + r.qty,
+                updated_at = NOW()
+            WHERE variant_id = r.variant_id
+            RETURNING quantity - r.qty INTO anterior;
+
+            IF NOT FOUND THEN
+                RAISE EXCEPTION 'Inventario inexistente';
+            END IF;
+
+            INSERT INTO public.stock_movements (
+                variant_id, movement_type,
+                quantity_change, previous_stock,
+                new_stock, reason, reference_id
+            )
+            VALUES (
+                r.variant_id, 'cancellation',
+                r.qty, anterior, anterior + r.qty,
+                'Cancelación ' || NEW.order_code,
+                NEW.id
+            );
+        END LOOP;
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+
 
 CREATE OR REPLACE FUNCTION public.ww_sync_catalog(p_catalog jsonb)
  RETURNS jsonb
@@ -436,6 +570,7 @@ BEGIN
 END;
 $function$;
 
+
 CREATE OR REPLACE FUNCTION public.ww_update_order_status(p_order_code text, p_status text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -443,66 +578,91 @@ CREATE OR REPLACE FUNCTION public.ww_update_order_status(p_order_code text, p_st
  SET search_path TO ''
 AS $function$
 DECLARE
-  v_order public.orders%ROWTYPE;
-  v_item RECORD;
-  v_previous INTEGER;
+    v_order public.orders%ROWTYPE;
 BEGIN
-  IF p_status NOT IN (
-    'pendiente','confirmado','pagado','entregado','cancelado'
-  ) THEN
-    RAISE EXCEPTION 'Estado inválido';
-  END IF;
+    IF p_status IS NULL OR p_status NOT IN (
+        'pendiente', 'confirmado', 'pagado',
+        'entregado', 'cancelado'
+    ) THEN
+        RAISE EXCEPTION 'Estado inválido';
+    END IF;
 
-  SELECT * INTO v_order
-  FROM public.orders
-  WHERE order_code = p_order_code
-  FOR UPDATE;
+    SELECT * INTO v_order
+    FROM public.orders
+    WHERE order_code = p_order_code
+    FOR UPDATE;
 
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Pedido inexistente';
-  END IF;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Pedido inexistente';
+    END IF;
 
-  IF v_order.status = 'cancelado' THEN
-    RAISE EXCEPTION 'Un pedido cancelado no se puede reactivar';
-  END IF;
+    IF v_order.status = 'cancelado' THEN
+        RAISE EXCEPTION 'Pedido cancelado';
+    END IF;
 
-  IF p_status = 'cancelado' THEN
-    FOR v_item IN
-      SELECT variant_id, quantity
-      FROM public.order_items
-      WHERE order_id = v_order.id
-    LOOP
-      SELECT quantity INTO v_previous
-      FROM public.inventory
-      WHERE variant_id = v_item.variant_id
-      FOR UPDATE;
+    UPDATE public.orders
+    SET status = p_status,
+        updated_at = NOW()
+    WHERE id = v_order.id;
 
-      UPDATE public.inventory
-      SET quantity = quantity + v_item.quantity,
-          updated_at = NOW()
-      WHERE variant_id = v_item.variant_id;
-
-      INSERT INTO public.stock_movements (
-        variant_id, movement_type, quantity_change,
-        previous_stock, new_stock, reason, reference_id
-      )
-      VALUES (
-        v_item.variant_id, 'cancellation',
-        v_item.quantity, v_previous,
-        v_previous + v_item.quantity,
-        'Cancelación ' || p_order_code, v_order.id
-      );
-    END LOOP;
-  END IF;
-
-  UPDATE public.orders
-  SET status = p_status, updated_at = NOW()
-  WHERE id = v_order.id;
-
-  RETURN jsonb_build_object(
-    'ok', TRUE,
-    'id', p_order_code,
-    'status', p_status
-  );
+    RETURN jsonb_build_object(
+        'ok', true,
+        'id', p_order_code,
+        'status', p_status
+    );
 END;
 $function$;
+
+
+CREATE OR REPLACE FUNCTION public.ww_visit_stats(p_days integer)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  with bounds as (
+    select (now() at time zone 'America/Argentina/Buenos_Aires')::date as today,
+           (now() at time zone 'America/Argentina/Buenos_Aires')::date - (greatest(1, least(p_days, 366)) - 1) as first_day
+  ),
+  v as (select * from public.visits, bounds where day between first_day and today),
+  per_day as (
+    select d::date as day, count(distinct v.visitor) as visitors, count(v.id) as views
+    from bounds, generate_series(first_day, today, interval '1 day') d
+    left join v on v.day = d::date
+    group by 1
+  ),
+  people as (                                   -- un visitante por día: qué llegó a hacer
+    select day, visitor,
+           bool_or(page = 'producto') as saw_product,
+           bool_or(page = 'carrito')  as added,
+           bool_or(page = 'checkout') as checkout
+    from v group by 1, 2
+  ),
+  made as (
+    select count(*) as n from public.orders o, bounds
+    where (o.created_at at time zone 'America/Argentina/Buenos_Aires')::date between first_day and today
+      and coalesce(o.payment->>'mp_mode', case when (o.payment->>'mp_test')::boolean then 'test' end, '') <> 'test'
+  )
+  select jsonb_build_object(
+    'days', (select coalesce(jsonb_agg(jsonb_build_object('day', day, 'visitors', visitors, 'views', views) order by day), '[]'::jsonb) from per_day),
+    'visitors', (select count(*) from people),
+    'views', (select count(*) from v),
+    'today', (select count(*) from people, bounds where people.day = bounds.today),
+    'funnel', jsonb_build_object(
+      'visitors', (select count(*) from people),
+      'product',  (select count(*) from people where saw_product),
+      'cart',     (select count(*) from people where added),
+      'checkout', (select count(*) from people where checkout),
+      'orders',   (select n from made)),
+    'products', (select coalesce(jsonb_agg(x order by (x->>'views')::int desc), '[]'::jsonb) from (
+        select jsonb_build_object('slug', slug, 'views', count(*), 'visitors', count(distinct (day, visitor))) x
+        from v where page = 'producto' and slug is not null group by slug order by count(*) desc limit 12) t),
+    'referrers', (select coalesce(jsonb_agg(x order by (x->>'visitors')::int desc), '[]'::jsonb) from (
+        select jsonb_build_object('referrer', referrer, 'visitors', count(distinct (day, visitor))) x
+        from v group by referrer order by count(distinct (day, visitor)) desc limit 10) t),
+    'devices', (select coalesce(jsonb_agg(x order by (x->>'visitors')::int desc), '[]'::jsonb) from (
+        select jsonb_build_object('device', device, 'visitors', count(distinct (day, visitor))) x
+        from v group by device) t)
+  );
+$function$;
+

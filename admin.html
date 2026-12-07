@@ -825,6 +825,7 @@ function orderHTML(o) {
       <b>${esc(o.id)}</b>
       <span>${new Date(o.createdAt).toLocaleString("es-AR")}</span>
       <span class="badge b-${esc(o.status)}">${STATUS_LABEL[o.status] || esc(o.status)}</span>
+    ${o.stockConflict ? `<span class="badge b-held">Pagado sin stock: no se pudo descontar</span>` : ""}
     </div>
     <div class="o-body">
       <div>
@@ -849,11 +850,11 @@ function orderHTML(o) {
       ${o.payment.mp_id ? `<button class="btn ghost" type="button" data-mp-sync>Verificar pago</button>` : ""}
     </div>` : ""}
     ${o.status === "cancelado"
-      ? `<div class="o-foot"><span class="note" style="margin:0">Pedido cancelado: el stock fue devuelto.</span></div>`
+      ? `<div class="o-foot"><span class="note" style="margin:0">Pedido cancelado${o.payment?.mp_expired ? ": venció sin pago" : ""}.</span></div>`
       : `<div class="o-foot">
           <label class="vh" for="s-${esc(o.id)}">Estado</label>
           <select id="s-${esc(o.id)}">${options.map(s => `<option value="${s}" ${s === (asking ? "cancelado" : o.status) ? "selected" : ""}>${STATUS_LABEL[s]}</option>`).join("")}</select>
-          <button class="btn ${asking ? "danger" : ""}" type="button" data-status>${asking ? "Confirmar cancelación (devuelve stock)" : "Actualizar estado"}</button>
+          <button class="btn ${asking ? "danger" : ""}" type="button" data-status>${asking ? "Confirmar cancelación" : "Actualizar estado"}</button>
           ${asking ? `<button class="btn ghost" type="button" data-nocancel>No cancelar</button>` : ""}
         </div>`}
   </article>`;

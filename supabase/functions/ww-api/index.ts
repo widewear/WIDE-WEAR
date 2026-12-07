@@ -45,6 +45,7 @@ const IMAGE_EXT = /\.(avif|gif|jpe?g|png|webp)$/i;
 
 const DEFAULT_PRICING = { list: 39900, promoPercent: 15, promoMethods: ["efectivo", "transferencia"], maxPerLine: 10, promoActive: true };
 const DEFAULT_CONTENT = {
+  promoTile: {"photos": [] as string[], "show": true, "kicker": "Lanzamiento WIDE WEAR", "title": "", "subtitle": "En efectivo y transferencia", "button": "Ver toda la tienda →", "showButton": true, "background": "#000000", "color": "#ffffff", "opacity": 100, "align": "left"},
   banner: "", promoSpecial: "", heroImage: "", envioGratis: false, retiroNote: "", envioNote: "",
   email: "", transferAlias: "", transferTitular: "",
   info: { envios: "", pagos: "", cambios: "", devoluciones: "" },
@@ -75,6 +76,28 @@ const str = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 const vkey = (slug: string, color: string, size: string) => `${slug}|${color}|${size}`;
 const one = (v: any) => (Array.isArray(v) ? v[0] : v);
 
+/* ---------- límite de uso ---------- */
+
+/**
+ * Huella de quien hace el pedido: el IP mezclado con la fecha y una clave del servidor. No se guarda
+ * el IP, y la huella cambia cada día. cf-connecting-ip lo pone Cloudflare y no se puede falsear.
+ */
+async function callerKey(req: Request) {
+  const ip = req.headers.get("cf-connecting-ip") || (req.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  if (!ip) return null;
+  const day = new Date().toISOString().slice(0, 10);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${ip}|${day}|${SERVICE_KEY}`));
+  return [...new Uint8Array(digest)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** true si todavía hay lugar para un intento más. Ante una falla del contador deja pasar: mejor eso que frenar ventas. */
+async function allowed(key: string | null, bucket: string, limit: number, seconds: number) {
+  if (!key) return true;
+  const { data, error } = await db.rpc("ww_rate_hit", { p_bucket: bucket, p_key: key, p_limit: limit, p_seconds: seconds });
+  if (error) { console.error("límite de uso:", error.message); return true; }
+  return data !== false;
+}
+
 async function readJson(req: Request) {
   try { return (await req.json()) ?? {}; }
   catch { throw fail(400, "Pedido mal formado."); }
@@ -95,6 +118,7 @@ async function loadSettings() {
   const by: Record<string, any> = {};
   for (const row of data || []) by[row.key] = row.value;
   const content = { ...DEFAULT_CONTENT, ...(by.content || {}) };
+  content.promoTile = { ...DEFAULT_CONTENT.promoTile, ...(content.promoTile || {}) };
   content.info = { ...DEFAULT_CONTENT.info, ...((by.content || {}).info || {}) };
   return {
     pricing: { ...DEFAULT_PRICING, ...(by.pricing || {}) },
@@ -156,11 +180,11 @@ const variantOf = (p: Product, color: string, size: string) =>
 async function photosOf(slug: string): Promise<string[]> {
   const { data, error } = await db.storage.from(PHOTO_BUCKET).list(slug, { limit: 200, sortBy: { column: "name", order: "asc" } });
   if (error) { console.error("No se pudieron listar las fotos de", slug, error.message); return []; }
-  const rank = (name: string) => (/^AAfoto(\.[^.]+)?$/i.test(name) ? 0 : /^foto(\.[^.]+)?$/i.test(name) ? 1 : 2);
+  const rank = (name: string) => (/^AAfoto(?:-|\.|$)/i.test(name) ? 0 : /^foto(\.[^.]+)?$/i.test(name) ? 1 : 2);
   return (data || [])
     .filter((f: any) => f?.name && (IMAGE_EXT.test(f.name) || /^image\//i.test(f.metadata?.mimetype || "")))
     .sort((a: any, b: any) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" }))
-    .map((f: any) => `${SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${encodeURIComponent(slug)}/${encodeURIComponent(f.name)}`);
+    .map((f: any) => `${SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${encodeURIComponent(slug)}/${encodeURIComponent(f.name)}?v=${encodeURIComponent(f.updated_at || f.created_at || f.id || "1")}`);
 }
 
 /** Forma pública de un modelo: todos los talles por color, con `available` según el stock. */
@@ -273,6 +297,13 @@ async function createOrder(req: Request) {
     totals: { list, discount: list - total, total },
   };
 
+  // Hasta 5 pedidos cada 10 minutos y 12 por día desde una misma conexión. Se responde 409 porque la
+  // tienda muestra ese mensaje; con otro código armaría un resumen para enviar a mano.
+  const caller = await callerKey(req);
+  if (!(await allowed(caller, "order-10m", 5, 600)) || !(await allowed(caller, "order-day", 12, 86400))) {
+    throw fail(409, "Recibimos varios pedidos seguidos desde tu conexión. Esperá unos minutos o escribinos para terminar la compra.");
+  }
+
   // El código de pedido es aleatorio: si justo choca con uno existente, se prueba con otro.
   for (let attempt = 0; ; attempt++) {
     order.id = mp ? `MP-${key}` : orderId();
@@ -336,7 +367,7 @@ async function startMp(code: string, email: string, total: number, payment: any,
     method: "POST", headers: { ...mpHeaders(token), "X-Idempotency-Key": key },
     body: JSON.stringify({
       type: "online", processing_mode: "manual", total_amount: Number(total).toFixed(2), external_reference: code, payer: { email },
-      description: mode === "test" ? "WIDE WEAR - prueba" : "WIDE WEAR", expiration_time: "P1D",
+      description: mode === "test" ? "WIDE WEAR - prueba" : "WIDE WEAR", expiration_time: "PT15M",
       config: { online: { success_url: STORE_URL + "?mp=success", failure_url: STORE_URL + "?mp=failure", pending_url: STORE_URL + "?mp=pending", auto_return: "all" } },
     }),
   });
@@ -522,7 +553,44 @@ async function requireAdmin(req: Request) {
   return data.user;
 }
 
+/**
+ * Pedidos con tarjeta que nunca se pagaron. El enlace de Mercado Pago vence a los 15 minutos; pasados 20,
+ * se consulta a Mercado Pago y, si no hay pago, el pedido se cancela. Si resulta que sí se pagó, queda pagado.
+ * No toca stock: un pedido sin pagar no lo descuenta. Se ejecuta al abrir el panel.
+ */
+async function expireMpOrders() {
+  const cutoff = new Date(Date.now() - 20 * 60 * 1000).toISOString();
+  const { data, error } = await db.from("orders").select("*").eq("status", "pendiente").lt("created_at", cutoff).order("created_at").limit(50);
+  if (error) throw error;
+  const stale = (data || []).filter((o: any) => orderMode(o.payment));
+  if (!stale.length) return;
+  const config = await loadMp();
+  for (const o of stale) {
+    try {
+      let payment = o.payment;
+      if (payment.mp_id) {
+        const token = config[orderMode(payment)!].token;
+        if (!token) continue;                                        // sin credenciales no se puede saber: no se toca
+        const m = await fetchMpOrder(o, token);
+        const dead = ["created", "expired", "canceled", "cancelled", "failed"].includes(m.status);
+        if (mpPaid(m, o) || !dead) { await recordMp(o, m); continue; }
+        payment = { ...payment, mp_status: m.status, mp_detail: m.status_detail };
+      }
+      const { error: cancelError } = await db.rpc("ww_update_order_status", { p_order_code: o.order_code, p_status: "cancelado" });
+      if (cancelError) throw cancelError;
+      await db.from("orders").update({ payment: { ...payment, mp_expired: true } }).eq("id", o.id);
+    } catch (e) {
+      console.error("vencimiento de pedido", o.order_code, e instanceof Error ? e.message : e);
+    }
+  }
+}
+
 async function adminData() {
+  // Con un tope de 4 segundos: si Mercado Pago tarda, el panel abre igual y se reintenta la próxima vez.
+  await Promise.race([
+    expireMpOrders().catch((e) => console.error("vencimientos:", e instanceof Error ? e.message : e)),
+    new Promise((resolve) => setTimeout(resolve, 4000)),
+  ]);
   const [settings, products, mp, expensesRes, ordersRes] = await Promise.all([
     loadSettings(),
     loadProducts(true),
@@ -541,6 +609,7 @@ async function adminData() {
 
   const orders = (ordersRes.data || []).map((o: any) => ({
     id: o.order_code, createdAt: o.created_at, updatedAt: o.updated_at, status: o.status,
+    stockConflict: o.stock_conflict === true,                       // pagado, pero no había stock para descontar
     customer: o.customer, delivery: o.delivery, payment: o.payment, totals: o.totals,
     items: (o.order_items || []).map((i: any) => ({
       slug: i.product_slug, name: i.product_name, color: i.color_name, size: i.size_label,
@@ -684,11 +753,19 @@ async function adminSaveSettings(req: Request) {
 
   if (b.content !== undefined) {
     const c = b.content || {}, info = c.info || {};
+    const currentTile = (await loadSettings()).content.promoTile;
     const heroImage = str(c.heroImage, 500);
     if (heroImage && !/^https:\/\//i.test(heroImage)) throw fail(400, "La foto de portada debe ser una dirección https.");
     rows.push({
       key: "content", updated_at: now,
       value: {
+        promoTile: (() => {
+          const x = c.promoTile;
+          if (!x) return currentTile;
+          const photos = Array.isArray(x.photos) ? x.photos.map((u: unknown) => str(u, 1000)).filter(Boolean) : (currentTile.photos || []);
+          if (photos.some((u: string) => !/^https:\/\//i.test(u))) throw fail(400, "Las fotos del banner deben tener URL https.");
+          return { photos, show: x.show === true, kicker: str(x.kicker,120), title: str(x.title,120), subtitle: str(x.subtitle,180), button: str(x.button,80), showButton: x.showButton === true, background: validHex(x.background) ? x.background : "#000000", color: validHex(x.color) ? x.color : "#ffffff", opacity: Number.isFinite(Number(x.opacity)) ? Math.max(0,Math.min(100,Number(x.opacity))) : 100, align: ["left","center","right"].includes(x.align) ? x.align : "left" };
+        })(),
         banner: str(c.banner, 120), promoSpecial: str(c.promoSpecial, 120), heroImage,
         envioGratis: c.envioGratis === true, retiroNote: str(c.retiroNote, 300), envioNote: str(c.envioNote, 300),
         email: str(c.email, 120), transferAlias: str(c.transferAlias, 60), transferTitular: str(c.transferTitular, 80),
@@ -763,10 +840,12 @@ async function recordVisit(req: Request) {
   const b = await readJson(req).catch(() => ({}));
   const visitor = str(b.v, 40), page = str(b.page, 20), slug = str(b.slug, 80), ref = str(b.ref, 80).toLowerCase();
   if (!ua || BOTS.test(ua) || !UUID_ANY.test(visitor) || !VISIT_PAGES.includes(page)) return json({ ok: true });
+  // Más de 90 páginas en 10 minutos desde una conexión no es una persona navegando: se ignoran sin avisar.
+  if (!(await allowed(await callerKey(req), "visit", 90, 600))) return json({ ok: true });
   const { error } = await db.from("visits").insert({
     visitor, page,
     slug: /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) ? slug : null,
-    referrer: /^[a-z0-9.-]+$/.test(ref) ? ref : "",
+    referrer: /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(ref) ? ref : "",          // solo nombres de sitio (con punto)
     device: /Mobi|Android|iPhone|iPod/i.test(ua) ? "celular" : /iPad|Tablet/i.test(ua) ? "tablet" : "computadora",
   });
   if (error) console.error("visita:", error.message);

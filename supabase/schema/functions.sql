@@ -1,9 +1,5 @@
--- Funciones del esquema public (copia de solo lectura tomada el 2026-12-07)
---
--- Stock: un pedido no descuenta stock al crearse. El disparador ww_stock_status_trigger
--- (BEFORE UPDATE OF status ON public.orders, función ww_stock_on_status) lo descuenta cuando el pedido
--- pasa a "pagado" y lo repone si después se cancela. Si al pagar no alcanza el stock, el pedido queda
--- pagado con orders.stock_conflict = true y no se puede marcar entregado.
+-- Funciones de la base en Supabase al 2026-12-21 (volcado de pg_get_functiondef).
+-- Stock: un pedido no descuenta stock al crearse; el disparador ww_stock_status_trigger lo descuenta al pasar a pagado.
 
 CREATE OR REPLACE FUNCTION public.is_ww_admin()
  RETURNS boolean
@@ -17,7 +13,6 @@ AS $function$
     WHERE user_id = (SELECT auth.uid())
   );
 $function$;
-
 
 CREATE OR REPLACE FUNCTION public.ww_add_model(p_slug text, p_name text, p_color text, p_hex text, p_price integer, p_description text, p_quantities jsonb)
  RETURNS void
@@ -38,6 +33,25 @@ begin
   end loop;
 end $function$;
 
+CREATE OR REPLACE FUNCTION public.ww_add_model_categorized(p_slug text, p_name text, p_color text, p_hex text, p_price integer, p_description text, p_quantities jsonb, p_category_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare t text; q integer; vid uuid; allowed text[];
+begin
+ perform pg_advisory_xact_lock(782431);
+ if exists(select 1 from products where lower(name)=lower(p_name) or slug=p_slug) then raise exception 'Modelo existente'; end if;
+ allowed := case when (select size_type from product_categories where id=p_category_id)='numeric' then array['36','38','40','42','44','46','48','50'] else array['S','M','L','XL','XXL'] end;
+ insert into colors(name,hex_code) select p_color,p_hex where not exists(select 1 from colors where name=p_color);
+ insert into products(sku,slug,name,price,description,sort_order,category_id) values('WW-'||gen_random_uuid()::text,p_slug,p_name,p_price,p_description,coalesce((select max(sort_order)+1 from products),0),p_category_id);
+ foreach t in array allowed loop
+ q := (p_quantities->>t)::integer;
+ if q is null or q<0 or q>9999 then raise exception 'Stock inválido'; end if;
+ vid := ww_ensure_variant(p_name,p_color,t);
+ perform ww_set_stock(vid,q);
+ end loop;
+end; $function$;
 
 CREATE OR REPLACE FUNCTION public.ww_create_order(p_order jsonb, p_items jsonb)
  RETURNS jsonb
@@ -141,7 +155,6 @@ BEGIN
 END;
 $function$;
 
-
 CREATE OR REPLACE FUNCTION public.ww_ensure_variant(p_name text, p_color text, p_size text)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -150,11 +163,11 @@ AS $function$
 declare pid uuid; cid uuid; sid uuid; vid uuid;
 begin
   perform pg_advisory_xact_lock(782431);
-  if p_size not in ('S','M','L','XL','XXL') then raise exception 'Talle inválido'; end if;
+  if p_size not in ('S','M','L','XL','XXL','36','38','40','42','44','46','48','50') then raise exception 'Talle inválido'; end if;
   select id into strict pid from products where name=p_name and active;
   select id into strict cid from colors where name=p_color;
   select id into sid from sizes where name=p_size;
-  if sid is null then insert into sizes(name,sort_order) values(p_size,array_position(array['S','M','L','XL','XXL'],p_size)) returning id into sid; end if;
+  if sid is null then insert into sizes(name,sort_order) values(p_size,array_position(array['S','M','L','XL','XXL','36','38','40','42','44','46','48','50'],p_size)) returning id into sid; end if;
   select id into vid from product_variants where product_id=pid and color_id=cid and size_id=sid;
   if vid is null then insert into product_variants(product_id,color_id,size_id,sku) values(pid,cid,sid,'WW-'||gen_random_uuid()::text) returning id into vid; end if;
   update product_variants set active=true where id=vid;
@@ -162,6 +175,24 @@ begin
   return vid;
 end $function$;
 
+CREATE OR REPLACE FUNCTION public.ww_rate_hit(p_bucket text, p_key text, p_limit integer, p_seconds integer)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare
+  v_count int;
+begin
+  delete from public.rate_hits where at < now() - interval '2 days';
+  select count(*) into v_count from public.rate_hits
+   where bucket = p_bucket and key = p_key and at > now() - make_interval(secs => p_seconds);
+  if v_count >= p_limit then
+    return false;
+  end if;
+  insert into public.rate_hits (bucket, key) values (p_bucket, p_key);
+  return true;
+end;
+$function$;
 
 CREATE OR REPLACE FUNCTION public.ww_register_purchase(p_variant_id uuid, p_quantity integer, p_unit_cost numeric, p_supplier text DEFAULT NULL::text, p_notes text DEFAULT NULL::text)
  RETURNS jsonb
@@ -214,7 +245,6 @@ BEGIN
   );
 END;
 $function$;
-
 
 CREATE OR REPLACE FUNCTION public.ww_register_stock_purchase(p_variant_id uuid, p_quantity integer)
  RETURNS jsonb
@@ -269,7 +299,6 @@ BEGIN
 END;
 $function$;
 
-
 CREATE OR REPLACE FUNCTION public.ww_set_stock(p_variant_id uuid, p_quantity integer)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -318,7 +347,6 @@ BEGIN
   );
 END;
 $function$;
-
 
 CREATE OR REPLACE FUNCTION public.ww_stock_on_status()
  RETURNS trigger
@@ -454,7 +482,6 @@ BEGIN
 END;
 $function$;
 
-
 CREATE OR REPLACE FUNCTION public.ww_sync_catalog(p_catalog jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -570,7 +597,6 @@ BEGIN
 END;
 $function$;
 
-
 CREATE OR REPLACE FUNCTION public.ww_update_order_status(p_order_code text, p_status text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -612,7 +638,6 @@ BEGIN
     );
 END;
 $function$;
-
 
 CREATE OR REPLACE FUNCTION public.ww_visit_stats(p_days integer)
  RETURNS jsonb
@@ -666,3 +691,4 @@ AS $function$
   );
 $function$;
 
+CREATE TRIGGER ww_stock_status_trigger BEFORE UPDATE OF status ON public.orders FOR EACH ROW EXECUTE FUNCTION ww_stock_on_status();

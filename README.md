@@ -94,6 +94,31 @@ Después de desplegar la API, comprobar que `ww-api/bootstrap` responde: si fall
 
 Si se cambia el backend desde el panel de Supabase, hay que copiar el código a este repositorio: un despliegue desde acá reemplaza lo que esté en línea.
 
+## Versión en contenedor (en preparación)
+
+Todo el sitio en un `docker compose`, sin Supabase ni GitHub Pages: proxy con HTTPS (Caddy), aplicación (Deno), PostgreSQL y copias diarias. La tienda real sigue en Supabase hasta el corte.
+
+| Parte | Dónde |
+|---|---|
+| Servicios | `docker-compose.yml`, `Caddyfile`, `Dockerfile` |
+| API, login del panel y fotos | `server/` |
+| Tienda y panel sin Supabase | `web/` (copias de `index.html` y `admin.html`) |
+| Esquema de la base | `db/init/001_schema.sql`; cambios posteriores en `db/migrations/` |
+| Migración, copias, usuarios y prueba | `scripts/` |
+
+Arranque:
+
+1. Copiar `.env.example` a `.env` y completar dirección, contraseña de la base y clave del servidor.
+2. `docker compose up -d --build`
+3. `scripts/crear-admin.sh correo@ejemplo.com` crea el usuario del panel.
+4. `scripts/prueba.py https://la-tienda` comprueba que todo responde.
+
+Migrar desde Supabase: `scripts/migrar-desde-supabase.py` baja tablas y fotos, carga los datos en una base vacía y copia las fotos. Los usuarios del panel se crean de nuevo.
+
+Copias: el servicio `backup` guarda la base cada día en `BACKUP_DIR` (14 días) y las fotos (dos copias). `scripts/restaurar.sh` reemplaza la base por una copia.
+
+Diferencias con la versión en Supabase: el panel entra con una cookie de sesión propia, las fotos viven en un volumen y se sirven en `/fotos/`, y el aviso de pago de Mercado Pago llega a `/api/mp-webhook`.
+
 ## Historial de mejoras
 
 **4 de diciembre de 2026**

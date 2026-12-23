@@ -4,3 +4,5 @@ supabase/.temp/
 backups/
 acceso-admin.txt
 Informe-Analisis-WIDE-WEAR.*
+!.env.example
+copias/

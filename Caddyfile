@@ -1,0 +1,25 @@
+# Proxy de la tienda. Con un dominio en SITE_ADDRESS, Caddy obtiene y renueva el certificado HTTPS solo.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+	request_body {
+		max_size 20MB
+	}
+
+	# Fotos de los modelos y del sitio: cada foto nueva tiene otro nombre o versión, así que se guardan un año.
+	handle /fotos/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+	# Todo lo demás (tienda, panel y /api) lo responde la aplicación.
+	# Caddy escribe X-Forwarded-For con el IP real y descarta el que mande el visitante.
+	handle {
+		reverse_proxy app:8000
+	}
+}

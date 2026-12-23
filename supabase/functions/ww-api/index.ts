@@ -38,6 +38,9 @@ const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: fal
 const FUNCTION_NAMES = ["ww-api", "rapid-handler"];
 const PHOTO_BUCKET = "product-photos";
 const SIZES = ["S", "M", "L", "XL", "XXL"];
+const NUMERIC = ["36","38","40","42","44","46","48","50"];
+const sizesFor = (type: unknown) => type === "numeric" ? NUMERIC : SIZES;
+const productSizes = (p: Product) => [...new Set([...sizesFor(p.sizeType), ...p.variants.filter(v => v.active && v.qty > 0).map(v => v.size)])];
 const PAYMENTS: Record<string, string> = { debito: "Débito", credito: "Crédito", efectivo: "Efectivo", transferencia: "Transferencia" };
 const DELIVERIES: Record<string, string> = { retiro: "Retiro", envio: "Envío a domicilio" };
 const STATUSES = ["pendiente", "confirmado", "pagado", "entregado", "cancelado"];
@@ -144,13 +147,39 @@ type Variant = { id: string; color: string; hex: string; size: string; qty: numb
 type Product = {
   id: string; sku: string; slug: string; name: string; description: string; price: number; active: boolean;
   cost: number | null;                               // costo de proveedor por prenda; nunca se envía a la tienda
-  n: string; variants: Variant[];
+  n: string; variants: Variant[]; categoryId: string | null; sizeType: string;
   sizeGuide: SizeGuide | null;                       // propia del modelo; si no tiene, la tienda usa la general
 };
 
+async function loadCategories() {
+  const { data, error } = await db.from("product_categories").select("id,name,size_type").order("name");
+  if (error) throw error;
+  return data || [];
+}
+async function categoryId(value: unknown) {
+  if (value === null || value === undefined || value === "") return null;
+  const id = String(value);
+  if (!(await loadCategories()).some(c => c.id === id)) throw fail(400, "Categoría inexistente.");
+  return id;
+}
+async function adminCategory(req: Request) {
+  const b = await readJson(req);
+  const id = await categoryId(b.id);
+  const name = str(b.name, 60);
+  const size_type = b.sizeType === "numeric" ? "numeric" : "letters";
+  if (b.remove === true && !id) throw fail(400, "Elegí una categoría.");
+  if (b.remove !== true && !name) throw fail(400, "Ingresá un nombre.");
+  const result = b.remove === true ? await db.from("product_categories").delete().eq("id", id)
+    : id ? await db.from("product_categories").update({ name, size_type }).eq("id", id)
+    : await db.from("product_categories").insert({ name, size_type });
+  if (result.error?.code === "23505") throw fail(409, "La categoría ya existe.");
+  if (result.error) throw result.error;
+  return json({ ok: true });
+}
+
 async function loadProducts(includeInactive = false): Promise<Product[]> {
   let query = db.from("products")
-    .select("id,sku,slug,name,description,price,cost,active,sort_order,size_guide,product_variants(id,active,colors(name,hex_code),sizes(name),inventory(quantity))")
+    .select("id,sku,slug,name,description,price,cost,active,sort_order,size_guide,category_id,product_categories(size_type),product_variants(id,active,colors(name,hex_code),sizes(name),inventory(quantity))")
     .order("sort_order");
   if (!includeInactive) query = query.eq("active", true);
   const { data, error } = await query;
@@ -158,7 +187,7 @@ async function loadProducts(includeInactive = false): Promise<Product[]> {
 
   return (data || []).filter((p: any) => p.slug).map((p: any, i: number) => ({
     id: p.id, sku: p.sku, slug: p.slug, name: p.name, description: p.description || "", price: p.price, active: p.active,
-    cost: p.cost ?? null,
+    cost: p.cost ?? null, categoryId: p.category_id ?? null, sizeType: one(p.product_categories)?.size_type ?? "letters",
     n: String(i + 1).padStart(2, "0"),
     sizeGuide: p.size_guide ? cleanSizeGuide(p.size_guide) : null,
     variants: (p.product_variants || []).map((v: any) => {
@@ -190,11 +219,11 @@ async function photosOf(slug: string): Promise<string[]> {
 /** Forma pública de un modelo: todos los talles por color, con `available` según el stock. */
 function publicProduct(p: Product, photos: string[]) {
   return {
-    slug: p.slug, n: p.n, name: p.name, description: p.description, price: p.price, photos,
+    categoryId: p.categoryId, slug: p.slug, n: p.n, name: p.name, description: p.description, price: p.price, photos,
     sizeGuide: hasSizeGuide(p.sizeGuide) ? p.sizeGuide : null,
     colors: colorsOf(p).map((c) => ({
       ...c,
-      sizes: SIZES.map((size) => ({ size, available: (variantOf(p, c.name, size)?.qty ?? 0) > 0 })),
+      sizes: productSizes(p).map((size) => ({ size, available: (variantOf(p, c.name, size)?.qty ?? 0) > 0 })),
     })),
   };
 }
@@ -210,6 +239,7 @@ async function bootstrap() {
     content: settings.content,
     sizeGuide: settings.sizeGuide,
     mp: mp ? activeMode(mp) : "off",                                           // "off" | "test" | "live"
+    categories: await loadCategories(),
     products: visible.map((p, i) => publicProduct(p, photos[i])),
   });
 }
@@ -221,8 +251,8 @@ async function legacyCatalog() {
   return json({
     promoActive, pricing,
     products: products.filter((p) => colorsOf(p).length).map((p) => ({
-      slug: p.slug, n: p.n, name: p.name, description: p.description, price: p.price, photos: [],
-      colors: colorsOf(p).map((c) => ({ ...c, sizes: SIZES })),
+      categoryId: p.categoryId, slug: p.slug, n: p.n, name: p.name, description: p.description, price: p.price, photos: [],
+      colors: colorsOf(p).map((c) => ({ ...c, sizes: productSizes(p) })),
     })),
   });
 }
@@ -602,7 +632,7 @@ async function adminData() {
   if (expensesRes.error) throw expensesRes.error;
 
   const variants = products.filter((p) => p.active).flatMap((p) =>
-    colorsOf(p).flatMap((c) => SIZES.map((size) => {
+    colorsOf(p).flatMap((c) => productSizes(p).map((size) => {
       const v = variantOf(p, c.name, size);
       return { id: v?.id ?? null, key: vkey(p.slug, c.name, size), slug: p.slug, name: p.name, color: c.name, size, qty: v?.qty ?? 0 };
     })));
@@ -618,8 +648,8 @@ async function adminData() {
   }));
 
   return json({
-    variants, orders,
-    products: products.map((p) => ({ slug: p.slug, name: p.name, price: p.price, cost: p.cost, description: p.description, active: p.active, colors: colorsOf(p), sizeGuide: p.sizeGuide })),
+    variants, orders, categories: await loadCategories(),
+    products: products.map((p) => ({ categoryId: p.categoryId, slug: p.slug, name: p.name, price: p.price, cost: p.cost, description: p.description, active: p.active, colors: colorsOf(p), sizeGuide: p.sizeGuide })),
     settings,
     mp: mpSummary(mp),
     expenses: (expensesRes.data || []).map((e: any) => ({ id: e.id, date: e.spent_on, category: e.category, description: e.description, amount: e.amount })),
@@ -633,7 +663,7 @@ async function adminSetStock(req: Request) {
 
   const p = (await loadProducts()).find((x) => x.slug === slug);
   if (!p) throw fail(404, "Producto inexistente.");
-  if (!SIZES.includes(size) || !colorsOf(p).some((c) => c.name === color)) throw fail(400, "Variante inválida.");
+  if (!productSizes(p).includes(size) || !colorsOf(p).some((c) => c.name === color)) throw fail(400, "Variante inválida.");
 
   const qty = body.qty === null || body.qty === "" || body.qty === undefined ? 0 : Math.floor(Number(body.qty));
   if (!(qty >= 0 && qty <= 9999)) throw fail(400, "La cantidad debe ser un número entre 0 y 9999.");
@@ -673,12 +703,15 @@ async function adminAddModel(req: Request) {
     throw fail(400, "Datos del modelo inválidos.");
   }
   const quantities = b.quantities || {};
-  if (!SIZES.every((k) => Number.isInteger(quantities[k]) && quantities[k] >= 0 && quantities[k] <= 9999)) throw fail(400, "Stock inválido.");
+  const selectedCategory = await categoryId(b.categoryId);
+  const allowed = sizesFor((await loadCategories()).find(c => c.id === selectedCategory)?.size_type);
+  if (Object.keys(quantities).length !== allowed.length || !allowed.every((k) => Number.isInteger(quantities[k]) && quantities[k] >= 0 && quantities[k] <= 9999)) throw fail(400, "Stock inválido.");
 
   const existing = await loadProducts(true);
   if (existing.some((p) => p.slug === slug || p.name.toLowerCase() === name.toLowerCase())) throw fail(409, "El modelo ya existe.");
 
-  const { error } = await db.rpc("ww_add_model", {
+  const { error } = await db.rpc("ww_add_model_categorized", {
+    p_category_id: await categoryId(b.categoryId),
     p_slug: slug, p_name: name, p_color: color, p_hex: hex, p_price: price,
     p_description: str(b.description, 1000), p_quantities: quantities,
   });
@@ -695,6 +728,7 @@ async function adminUpdateModel(req: Request) {
     if (!validPrice(price)) throw fail(400, "El precio debe ser un número entero mayor a cero.");
     patch.price = price;
   }
+  if (b.categoryId !== undefined) patch.category_id = await categoryId(b.categoryId);
   if (b.description !== undefined) patch.description = str(b.description, 1000);
   if (b.active !== undefined) patch.active = b.active === true;
   if (b.cost !== undefined) {
@@ -730,7 +764,7 @@ async function adminAddColor(req: Request) {
     const { error } = await db.from("colors").insert({ name: color, hex_code: hex });
     if (error) throw error;
   }
-  for (const size of SIZES) {
+  for (const size of sizesFor(p.sizeType)) {
     const { error } = await db.rpc("ww_ensure_variant", { p_name: p.name, p_color: colorName, p_size: size });
     if (error) throw error;
   }
@@ -877,6 +911,7 @@ const ADMIN_ROUTES: Record<string, (req: Request) => Promise<Response>> = {
   "POST admin/mp-refund": refundMp,
   "POST admin/mp": adminSaveMp,
   "POST admin/model": adminAddModel,
+  "POST admin/category": adminCategory,
   "POST admin/model-update": adminUpdateModel,
   "POST admin/color": adminAddColor,
   "POST admin/settings": adminSaveSettings,
